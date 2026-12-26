@@ -21,5 +21,5 @@ export function serve(roots, port = 0, handler = null) {
     }
     response.writeHead(404).end('not found')
   })
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve({ port: server.address().port, close: () => server.close() })))
+  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve({ port: server.address().port, close: () => { server.close(); server.closeAllConnections() } })))
 }

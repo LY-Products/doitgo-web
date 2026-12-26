@@ -2,10 +2,8 @@ name: debug-webkit
 on: { push: { branches: ['debug/**'] } }
 jobs:
   run:
-    name: ${{ matrix.mode }} ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { mode: [normal, nojit], n: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -13,15 +11,5 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: npx playwright install --with-deps webkit && sudo apt-get install -y -qq gdb
-      - run: |
-          sudo sysctl -w kernel.core_pattern=/tmp/core.%e.%p.%s >/dev/null; ulimit -c unlimited
-          [ "${{ matrix.mode }}" = nojit ] && export JSC_useDFGJIT=0 JSC_useFTLJIT=0 JSC_useOMGJIT=0
-          BROWSER=webkit node tests/ui.mjs > log.txt 2>&1 || true
-          echo "::notice title=결과::$(tail -1 log.txt)"
-          grep -A1 -m1 "^실패" log.txt | while IFS= read -r l; do echo "::warning title=첫 실패::$l"; done || true
-          for c in $(ls /tmp/core.* 2>/dev/null | head -2); do
-            echo "::warning title=core::$c"
-            bin=$(find ~/.cache/ms-playwright -name WPEWebProcess -type f | head -1)
-            LD_LIBRARY_PATH=$(dirname $bin):$(dirname $bin)/../lib gdb -batch -ex "bt 14" -ex "info threads" $bin $c 2>/dev/null | grep -E "^#|terminated|^\*" | cut -c1-230 | head -18 | while IFS= read -r l; do echo "::warning title=bt::$l"; done
-          done || true
+      - run: npx playwright install --with-deps webkit
+      - run: node tests/off.mjs
