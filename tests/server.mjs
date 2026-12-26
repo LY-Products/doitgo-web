@@ -15,11 +15,11 @@ export function serve(roots, port = 0, handler = null) {
       let file = join(root, path)
       if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
       if (existsSync(file) && statSync(file).isFile()) {
-        response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': CSP, 'Cache-Control': 'no-store' })
+        response.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Content-Security-Policy': CSP, 'Cache-Control': path.startsWith('/_next/static/') ? 'public, max-age=31536000, immutable' : 'no-store' })
         return response.end(readFileSync(file))
       }
     }
     response.writeHead(404).end('not found')
   })
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve({ port: server.address().port, close: () => server.close() })))
+  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve({ port: server.address().port, close: () => { server.close(); server.closeAllConnections() } })))
 }

@@ -268,6 +268,8 @@ export function HwpEditor({ initial }: { initial?: { name: string; bytes: Uint8A
     }
   }
 
+  // 휴대전화에서는 글꼴 목록이 '도구' 안에 있어, 저장하기 전에 알 수 있게 문서 이름 아래에도 적습니다.
+  const missing = fonts.filter((font) => !font.installed).length
   const session = sessionRef.current
   const checks = target ? findChecks(value) : []
   return (
@@ -310,7 +312,7 @@ export function HwpEditor({ initial }: { initial?: { name: string; bytes: Uint8A
         <div className="workbench [--above:9.25rem]">
           <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5 lg:hidden">
             <button type="button" aria-label={tr("다른 문서 열기")} onClick={leave} className={bar}><ArrowLeft aria-hidden="true" className="size-5" /></button>
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{opened.name}</span><span className="block truncate text-[12px] text-muted-foreground">{busy ?? `${tr("{0}쪽", [opened.pageCount])}${dirty ? ` · ${tr("저장되지 않은 변경")}` : ''}`}</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{opened.name}</span><span className="block truncate text-[12px] text-muted-foreground">{busy ?? `${tr("{0}쪽", [opened.pageCount])}${dirty ? ` · ${tr("저장되지 않은 변경")}` : ''}${missing ? ` · ${tr("대체 글꼴 {0}개", [missing])}` : ''}`}</span></span>
             <button type="button" aria-label={tr("실행 취소")} disabled={!session?.canUndo} onClick={() => step((current) => current.undo())} className={bar}><Undo2 aria-hidden="true" className="size-5" /></button>
             <button type="button" aria-label={tr("다시 실행")} disabled={!session?.canRedo} onClick={() => step((current) => current.redo())} className={bar}><Redo2 aria-hidden="true" className="size-5" /></button>
             <Button type="button" size="sm" aria-label={tr("{0}로 저장", [opened.format.toUpperCase()])} disabled={busy !== null} onClick={() => void save(opened.format)}>{busy ? <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" /> : <Save aria-hidden="true" className="size-3.5" />}{tr("저장")}</Button>

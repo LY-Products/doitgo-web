@@ -22,3 +22,18 @@ export function safeUnzip(bytes: Uint8Array, filter: (file: UnzipFileInfo) => bo
     },
   })
 }
+
+/** 실제로 풀지 않고, 다 풀었을 때의 크기만 확인합니다. 압축을 스스로 푸는 엔진에 넘기기 전에 씁니다. */
+export function assertZipSize(bytes: Uint8Array, limit = 400 * 1024 * 1024): void {
+  let count = 0
+  let total = 0
+  unzipSync(bytes, {
+    filter: (file) => {
+      count += 1
+      total += file.originalSize
+      if (count > MAX_ENTRIES) throw new Error(tr("압축 파일의 항목이 너무 많습니다."))
+      if (total > limit) throw new Error(tr("압축을 풀었을 때의 크기가 너무 큽니다."))
+      return false
+    },
+  })
+}

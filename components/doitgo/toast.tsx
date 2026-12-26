@@ -46,7 +46,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random()}`
       setToasts((prev) => [...prev.slice(-2), { ...input, id }])
-      const timer = setTimeout(() => dismiss(id), input.tone === 'error' ? 6000 : 4200)
+      const timer = setTimeout(() => dismiss(id), input.tone === 'error' ? 10_000 : 4200)
       timers.current.set(id, timer)
     },
     [dismiss],

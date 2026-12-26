@@ -68,3 +68,33 @@ Everything runs in your browser, so documents are not sent to a server. It does 
 > I made DOITGO because public-sector job forms in Korea often come as HWP files, and I wanted to fill them in without installing anything. It runs entirely in the browser. It is an early release, and I would like to know which of your files break.
 
 이 댓글의 만든 이유는 **예시**입니다. 사실과 다르면 본인의 이유로 바꾸세요.
+
+## 등록 자료 묶음
+
+### Product Hunt (영어)
+- Name: DOITGO / Tagline: `Edit PDF, HWP and Excel files free in your browser` (60자 이하)
+- Description: 위 영어 **Short**를 그대로
+- Topics: Productivity, Web App, PDF
+- Gallery: `public/tour/pdf-en-wide.webp`, `hwp-en-wide.webp`, `sheet-en-wide.webp` (실제 화면)
+- 첫 댓글: 위 예시를 본인의 이야기로 고쳐서
+
+### AlternativeTo (영어)
+- Description: 위 영어 **Long** / License: Free / Platforms: Online
+- Alternatives: Smallpdf, iLovePDF, Sejda (PDF), Hancom Docs (HWP)
+
+### 디스콰이엇 (한국어)
+- 한 줄: `설치 없이 PDF·한글·Excel을 고치는 무료 문서 도구`
+- 본문: 위 한국어 **길게**. 그 뒤에 "이런 파일이 깨졌다면 알려 주세요. 파일은 보내지 말고 어떤 프로그램에서 만든 문서인지만 적어 주세요."
+
+### SNS (골라 쓰기)
+1. 공공기관 지원서가 HWP인데 한글이 없다면? 브라우저에서 바로 채우고 PDF로 내세요. 가입도 업로드도 없습니다. https://doitgo.pages.dev/guide/public-job-application/
+2. PDF 주민등록번호에 검은 네모만 덮으면 아래 글자가 그대로 남습니다. 완전히 지우는 방법을 정리했습니다. https://doitgo.pages.dev/guide/hide-personal-data/
+3. 자격증 사진 여러 장을 PDF 하나로 묶고 용량까지 줄이기. 무료입니다. https://doitgo.pages.dev/guide/combine-certificates/
+
+### 포트폴리오 소개문
+**DOITGO(두잇고): 브라우저에서 PDF·한글·Excel을 고치는 무료 문서 도구**
+- 문제: 공공기관과 채용 서류는 HWP, PDF, Excel이 섞여 있고, 프로그램이 없으면 고치기 어렵습니다.
+- 해결: 문서를 서버로 보내지 않고 브라우저 안에서 편집·변환·점검하는 정적 웹 서비스
+- 기술: Next.js 16, React 19, TypeScript, WebAssembly(rhwp·qpdf·Tesseract), IndexedDB, Cloudflare Pages
+- 검증: GitHub Actions로 Chrome·Edge·Firefox·WebKit 시험, 공개된 실제 한글 문서 129개로 저장 전후 비교
+- 역할: 기획, 제품 방향, 화면 결정, 검수. **AI 코딩 도구로 개발했다는 사실을 함께 적으세요.** 면접에서 직접 설명할 수 있는 부분만 본인의 구현으로 쓰는 것이 안전합니다.

@@ -3,6 +3,7 @@ import { blocksToText, countBlocks } from '@/lib/convert/blocks'
 import { parseHwpx } from '@/lib/convert/hwpx'
 import { isInstalled, loadUserFonts } from '@/lib/fonts/user-fonts'
 import { openHwp } from '@/lib/hwp/engine'
+import { exportCheckedHwp } from '@/lib/hwp/structure'
 import { preserveHwpx } from '@/lib/hwp/preserve'
 import { tr } from '@/lib/i18n'
 
@@ -17,6 +18,8 @@ export type Picture = { bytes: Uint8Array; extension: 'png' | 'jpg'; width: numb
 export type SaveReport = { bytes: Uint8Array; pageCount: number; method: 'preserved' | 'engine'; changedParagraphs?: number; notes: string[] }
 
 const ok = (json: string) => (JSON.parse(json) as { ok?: boolean }).ok !== false
+/** 두잇고가 함께 제공해 원래 글꼴 그대로 보이는 것 */
+const BUILT_IN = /^(나눔명조|nanum ?myeongjo|pretendard)$/i
 const HU_PER_PX = 75
 const HU_PER_MM = 7200 / 25.4
 
@@ -290,7 +293,7 @@ export class HwpSession {
     } finally {
       this.doc.setAnnotateMetricFont(false)
     }
-    return [...found].map(([name, measured]) => ({ name, measured, installed: isInstalled(name) }))
+    return [...found].map(([name, measured]) => ({ name, measured, installed: BUILT_IN.test(name) || isInstalled(name) }))
   }
 
   /** 비정상 종료에 대비한 초안. 검사 없이 빠르게 만듭니다. */
@@ -320,7 +323,7 @@ export class HwpSession {
         notes.push(tr("원본에서 고친 곳만 바꾸는 저장을 쓸 수 없어 문서를 새로 썼습니다. 일부 숨은 정보(책갈피, 글자 스타일 이름)가 빠질 수 있습니다."))
       }
     }
-    bytes ??= format === 'hwpx' ? this.doc.exportHwpx() : this.doc.exportHwp()
+    bytes ??= format === 'hwpx' ? this.doc.exportHwpx() : exportCheckedHwp(this.doc)
     const reopened = await this.check(bytes, expected)
     if (reopened !== pages) notes.push(tr("다시 열었을 때 쪽수가 {0}쪽에서 {1}쪽으로 달라졌습니다. 배치를 확인해 주세요.", [pages, reopened]))
     if (this.password) notes.push(tr("저장한 파일에는 비밀번호가 걸려 있지 않습니다."))

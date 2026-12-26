@@ -8,7 +8,7 @@ import { Modal } from '@/components/doitgo/modal'
 import { PageHeader } from '@/components/doitgo/page-header'
 import { useToast } from '@/components/doitgo/toast'
 import { Button } from '@/components/ui/button'
-import { APP_VERSION, DATA_RELEASE } from '@/lib/constants'
+import { APP_VERSION, DATA_RELEASE, EDITOR_TABS_KEY } from '@/lib/constants'
 import {
   mutate,
   revalidateDocuments,
@@ -214,6 +214,7 @@ export function SettingsView() {
       if (confirm === 'documents') {
         await clearDocuments()
         clearDraftStash((key) => key.includes(':'))
+        sessionStorage.removeItem(EDITOR_TABS_KEY)
         await revalidateDocuments()
         toast({ title: tr("문서를 모두 삭제했습니다"), tone: 'success' })
       } else if (confirm === 'signatures') {
@@ -230,7 +231,7 @@ export function SettingsView() {
         clearDraftStash()
         // 언어·용지 설정은 localStorage에 있어 함께 지웁니다.
         for (const key of [LOCALE_KEY, PAPER_KEY]) localStorage.removeItem(key)
-        sessionStorage.removeItem(HINT_KEY)
+        for (const key of [HINT_KEY, EDITOR_TABS_KEY]) sessionStorage.removeItem(key)
         await Promise.all([
           mutate('documents'),
           mutate('signatures'),

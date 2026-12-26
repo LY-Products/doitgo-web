@@ -426,7 +426,6 @@ export function EditorWorkspace({
         aspect: image.width / image.height,
       })
       setTool('signature')
-      toast({ title: tr("이미지를 선택했습니다"), description: tr("문서에서 배치할 위치를 눌러 주세요.") })
     } catch (error) {
       toast({
         title: tr("이미지를 불러오지 못했습니다"),
@@ -445,11 +444,7 @@ export function EditorWorkspace({
       setSignaturePickerOpen(false)
       setPagesSheetOpen(false)
       setPropertiesSheetOpen(false)
-      toast({
-        title: tr("서명을 선택했습니다"),
-        description: tr("문서에서 서명을 배치할 위치를 눌러 주세요."),
-        tone: 'success',
-      })
+      // 놓을 자리 안내는 화면 위쪽에 이미 있습니다. 알림 창을 더 띄우면 정작 서명할 자리를 가립니다.
     } catch (error) {
       toast({
         title: tr("서명을 불러오지 못했습니다"),

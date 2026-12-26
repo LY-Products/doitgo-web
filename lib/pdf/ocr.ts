@@ -37,12 +37,21 @@ export async function makeSearchable(
     // Android 앱에는 압축이 풀린 자료가 들어 있습니다(lib/fetch-packed.ts).
     gzip: await hasPacked(`/engines/tesseract/${options.language.split('+')[0]}.traineddata.gz`),
   })
+  // 한 쪽을 읽는 데 몇 초씩 걸리므로, 쪽과 쪽 사이가 아니라 읽는 도중에도 바로 멈춥니다.
+  const { signal } = options
+  let stop: () => void = () => {}
+  const cancelled = new Promise<never>((_, reject) => {
+    stop = () => reject(new Error(tr("문자 인식을 취소했습니다.")))
+    if (signal?.aborted) stop()
+    else signal?.addEventListener('abort', stop, { once: true })
+  })
+  cancelled.catch(() => {})
   // 자동 영역 분석(PSM 3)은 표를 세로쓰기로 오인하는 일이 있어, 한 단으로 읽고 결과가 나쁘면 흩어진 글자 방식으로 다시 읽습니다.
   const read = async (canvas: HTMLCanvasElement): Promise<Line[]> => {
     let best: { lines: Line[]; score: number } = { lines: [], score: -1 }
     for (const mode of [PSM.SINGLE_COLUMN, PSM.SPARSE_TEXT]) {
       await worker.setParameters({ tessedit_pageseg_mode: mode, user_defined_dpi: '300' })
-      const { data } = await worker.recognize(canvas, {}, { blocks: true, text: false })
+      const { data } = await Promise.race([(reading = worker.recognize(canvas, {}, { blocks: true, text: false })) as ReturnType<typeof worker.recognize>, cancelled])
       const lines = (data.blocks ?? []).flatMap((block) => block.paragraphs.flatMap((paragraph) => paragraph.lines as Line[]))
       const words = lines.flatMap((line) => line.words)
       const score = words.length > 0 ? words.reduce((sum, word) => sum + word.confidence, 0) / words.length : 0
@@ -51,6 +60,7 @@ export async function makeSearchable(
     }
     return best.lines
   }
+  let reading: Promise<unknown> = Promise.resolve()
   const recognized: { pageIndex: number; lines: Line[]; scale: number }[] = []
   let skippedPages = 0
   try {
@@ -66,12 +76,19 @@ export async function makeSearchable(
         continue
       }
       const { canvas, scale } = await renderPage(view, index + 1, { scale: 300 / 72 })
-      const lines = await read(canvas)
-      releaseCanvas(canvas)
+      let lines: Line[]
+      try {
+        lines = await read(canvas)
+      } finally {
+        releaseCanvas(canvas)
+      }
       recognized.push({ pageIndex: index, lines, scale })
     }
   } finally {
-    await worker.terminate()
+    signal?.removeEventListener('abort', stop)
+    // 읽던 도중에 엔진을 끄면 엔진 안에서 오류가 나므로, 취소했을 때는 하던 한 번만 끝내고 뒤에서 끕니다.
+    if (signal?.aborted) void reading.catch(() => {}).then(() => worker.terminate())
+    else await worker.terminate()
     await destroyPdfDocument(view)
   }
 

@@ -148,9 +148,11 @@ function JobDialog({ job, docName, exportBytes, onClose }: { job: Job | null; do
     abortRef.current = controller
     try {
       const bytes = await exportBytes()
+      if (controller.signal.aborted) return
       const base = baseName(docName)
       if (job === 'lock') {
         const { output } = await encryptPdf(bytes, password)
+        if (controller.signal.aborted) return
         if (!output) throw new Error(tr("비밀번호를 설정하지 못했습니다."))
         downloadBytes(output, `${base} ${tr("(잠금)")}.pdf`)
         toast({ title: tr("비밀번호를 건 PDF를 내려받았습니다"), description: tr("비밀번호를 잊으면 열 수 없습니다. 내 문서에는 저장하지 않았습니다."), tone: 'success' })
@@ -159,6 +161,8 @@ function JobDialog({ job, docName, exportBytes, onClose }: { job: Job | null; do
       }
       if (job === 'compress') {
         const result = await compressPdf(bytes, level, (done, total) => setProgress(tr("이미지 {0} / {1} 처리 중", [done, total])))
+        // 중단을 눌렀다면 결과를 저장하거나 화면을 옮기지 않습니다.
+        if (controller.signal.aborted) return
         if (!result.reduced) {
           setMessage(tr("줄일 수 있는 사진이 없어 파일을 바꾸지 않았습니다. (사진 {0}개는 색이 바뀔 수 있어 건너뜀)", [result.skipped]))
           return
@@ -173,6 +177,7 @@ function JobDialog({ job, docName, exportBytes, onClose }: { job: Job | null; do
         return
       }
       const result = await makeSearchable(bytes, { language, signal: controller.signal, onProgress: (page, total) => setProgress(tr("글자를 읽는 중 {0} / {1}쪽", [page, total])) })
+      if (controller.signal.aborted) return
       if (result.recognizedPages === 0) {
         setMessage(tr("모든 쪽에 이미 글자가 있어 인식할 쪽이 없습니다."))
         return
@@ -188,7 +193,7 @@ function JobDialog({ job, docName, exportBytes, onClose }: { job: Job | null; do
       if (!controller.signal.aborted) setMessage(describePdfError(error))
     } finally {
       setProgress(null)
-      abortRef.current = null
+      if (abortRef.current === controller) abortRef.current = null
     }
   }
 

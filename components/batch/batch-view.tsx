@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { LoaderCircle, Trash2 } from 'lucide-react'
 import { DecorFields, emptyDecor } from '@/components/editor/editor-dialogs'
@@ -34,6 +34,7 @@ export function BatchView() {
   const [decor, setDecor] = useState<PageDecor>(emptyDecor)
   const [items, setItems] = useState<Item[]>([])
   const [busy, setBusy] = useState(false)
+  const stopRef = useRef<AbortController | null>(null)
 
   const patch = (id: string, next: Partial<Item>) => setItems((previous) => previous.map((item) => (item.id === id ? { ...item, ...next } : item)))
   const reset = () => setItems((previous) => previous.map((item) => ({ ...item, state: 'ready', note: undefined, output: undefined })))
@@ -46,8 +47,10 @@ export function BatchView() {
 
   const run = async () => {
     setBusy(true)
+    const { signal } = (stopRef.current = new AbortController())
     let done = 0
     for (const item of items) {
+      if (signal.aborted) break
       if (item.state === 'done') continue
       patch(item.id, { state: 'working', note: tr("준비 중") })
       try {
@@ -68,7 +71,7 @@ export function BatchView() {
             continue
           }
         } else if (job === 'ocr') {
-          const result = await makeSearchable(bytes, { language: 'kor+eng', onProgress: (page, total) => patch(item.id, { note: tr("글자를 읽는 중 {0} / {1}쪽", [page, total]) }) })
+          const result = await makeSearchable(bytes, { language: 'kor+eng', signal, onProgress: (page, total) => patch(item.id, { note: tr("글자를 읽는 중 {0} / {1}쪽", [page, total]) }) })
           if (result.recognizedPages === 0) {
             patch(item.id, { state: 'done', note: tr("모든 쪽에 이미 글자가 있어 인식할 쪽이 없습니다.") })
             continue
@@ -79,6 +82,11 @@ export function BatchView() {
           bytes = await stampDecor(bytes, decor)
           note = tr("{0}쪽에 적용", [source.pageCount])
         }
+        // 중단을 누르면 하던 문서는 저장하지 않고 남은 목록과 함께 되돌립니다. 이미 끝난 결과는 그대로 둡니다.
+        if (signal.aborted) {
+          patch(item.id, { state: 'ready', note: undefined })
+          break
+        }
         // 저장 전에 다시 열어 쪽수와 구조를 확인합니다.
         const [info, structure] = await Promise.all([getPdfPageInfo(bytes), checkStructure(bytes)])
         if (info.pageCount !== source.pageCount || structure.code === 2) throw new Error(tr("결과 파일 검사에서 문제가 발견되어 저장하지 않았습니다."))
@@ -88,6 +96,10 @@ export function BatchView() {
         patch(item.id, { state: 'done', note: [note, ...source.notices].join(' · '), output: { name, bytes } })
         done += 1
       } catch (error) {
+        if (signal.aborted) {
+          patch(item.id, { state: 'ready', note: undefined })
+          break
+        }
         console.error('[DOITGO] batch failed', error)
         patch(item.id, { state: 'error', note: describePdfError(error) })
       }
@@ -159,6 +171,7 @@ export function BatchView() {
           <div className="mt-5 flex flex-wrap gap-2">
             <Button type="button" disabled={busy || waiting === 0 || (job === 'decor' && !hasDecor(decor))} onClick={() => void run()}>
               {busy ? <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> : null}{tr("시작")}</Button>
+            {busy ? <Button type="button" variant="outline" onClick={() => stopRef.current?.abort()}>{tr("중단")}</Button> : null}
             {outputs.length > 0 ? <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>{outputs.length > 1 ? tr("모두 ZIP으로 받기") : tr("내려받기")}</Button> : null}
           </div>
         </div>

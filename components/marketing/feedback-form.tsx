@@ -2,13 +2,14 @@
 
 import { useState } from 'react'
 import type { Locale } from '@/lib/i18n'
+import { SOURCE_URL } from '@/lib/site/links'
 
 const EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL
 const FORM_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL
 
 const TEXT = {
-  ko: { heading: '의견 보내기', device: '기기와 브라우저', task: '하려던 작업', result: '어떤 일이 있었나요', mail: '이메일로 보내기', copy: '내용 복사', copied: '복사했습니다.', failed: '복사하지 못했습니다. 직접 선택해 복사해 주세요.', pending: '접수처를 준비 중입니다. 지금은 내용이 자동으로 전송되지 않습니다.', form: '온라인 설문 열기' },
-  en: { heading: 'Feedback form', device: 'Device and browser', task: 'What you tried to do', result: 'What happened', mail: 'Send by email', copy: 'Copy text', copied: 'Copied.', failed: "Couldn't copy. Please select and copy the text.", pending: 'A submission channel is being set up. Nothing is sent automatically yet.', form: 'Open the online form' },
+  ko: { heading: '의견 보내기', device: '기기와 브라우저', task: '하려던 작업', result: '어떤 일이 있었나요', mail: '이메일로 보내기', copy: '내용 복사', copied: '복사했습니다.', failed: '복사하지 못했습니다. 직접 선택해 복사해 주세요.', pending: '내용을 복사한 뒤 GitHub에 붙여 넣어 주세요. GitHub 계정이 필요하고, 적은 내용은 누구나 볼 수 있으니 이름이나 연락처, 문서 내용은 쓰지 마세요.', issues: 'GitHub에 남기기', form: '온라인 설문 열기' },
+  en: { heading: 'Feedback form', device: 'Device and browser', task: 'What you tried to do', result: 'What happened', mail: 'Send by email', copy: 'Copy text', copied: 'Copied.', failed: "Couldn't copy. Please select and copy the text.", pending: 'Copy your text and paste it on GitHub. You need a GitHub account, and anyone can read what you post, so leave out names, contact details and document contents.', issues: 'Post on GitHub', form: 'Open the online form' },
 }
 
 export function FeedbackForm({ locale }: { locale: Locale }) {
@@ -50,6 +51,7 @@ export function FeedbackForm({ locale }: { locale: Locale }) {
           {t.copy}
         </button>
         {FORM_URL ? <a className={button} href={FORM_URL} rel="noopener noreferrer" target="_blank">{t.form}</a> : null}
+        {!EMAIL && !FORM_URL ? <a className={button} href={`${SOURCE_URL}/issues/new`} rel="noopener noreferrer" target="_blank">{t.issues}</a> : null}
       </div>
       {!EMAIL && !FORM_URL ? <p className="text-[14px] text-muted-foreground">{t.pending}</p> : null}
       <p role="status" className="text-[14px]">{status}</p>

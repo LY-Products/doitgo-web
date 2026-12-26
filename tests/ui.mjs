@@ -18,6 +18,31 @@ const harmless = (text, url) => (/static\.cloudflareinsights\.com/.test(text) &&
 const results = []
 const requests = []
 const seen = new WeakMap()
+const activity = new WeakMap()
+
+// 정상적인 화면 이동/종료 전에 실제 요청이 끝나도록 합니다.
+// Firefox의 자동화 작업자가 동작 중인 요청과 함께 해제되는 일을 피하되 오류는 계속 검사합니다.
+async function settleRequests(page) {
+  const state = activity.get(page.context())
+  if (!state) throw new Error('요청 추적이 등록되지 않음')
+  const deadline = Date.now() + 10_000
+  while (Date.now() < deadline) {
+    if (!state.pending.size && Date.now() - state.changed >= 500) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`정상 종료 전 요청이 끝나지 않음: ${[...state.pending].slice(0, 5).map((request) => request.url()).join(', ')}`)
+}
+const frameOf = (request) => { try { return request.frame() } catch { return null } } // 서비스 워커가 보낸 요청에는 화면이 없습니다.
+async function closeNormally(page) {
+  await settleRequests(page)
+  await page.context().close()
+}
+function monitorPage(page) {
+  page.setDefaultTimeout(30_000)
+  page.on('pageerror', (error) => !harmless(error.message, '') && problems.push(`${page.url()} ${error.message}`))
+  page.on('console', (message) => message.type() === 'error' && !harmless(message.text(), message.location().url ?? '') && problems.push(`${page.url()} ${message.text()} ${message.location().url ?? ''}`))
+  page.on('crash', () => problems.push(`${page.url()} 브라우저 페이지 충돌`))
+}
 // 브라우저가 멈춰도 그때까지의 결과를 남깁니다.
 setTimeout(() => { console.log(`실패  시간 초과\n      ${results.length}번째 뒤에서 멈춤\n${results.filter(Boolean).length}/${results.length} 통과`); process.exit(1) }, 14 * 60_000).unref()
 async function open(options = {}) {
@@ -27,14 +52,22 @@ async function open(options = {}) {
     const put = IDBObjectStore.prototype.put
     IDBObjectStore.prototype.put = function (value, ...rest) { if (value && Object.values(value).some((item) => item instanceof Blob)) throw new DOMException('Blob', 'DataCloneError'); return put.call(this, value, ...rest) }
   })
-  context.on('request', (request) => { const item = { method: request.method(), url: request.url(), body: request.postData() }; seen.set(request, item); requests.push(item) })
+  const state = { pending: new Set(), changed: Date.now() }
+  activity.set(context, state)
+  context.on('request', (request) => {
+    const item = { method: request.method(), url: request.url(), body: request.postData() }
+    seen.set(request, item); requests.push(item)
+    // 새 화면으로 넘어가면 이전 화면의 요청은 취소되고, 끝났다는 신호가 오지 않을 수 있습니다. 그 화면의 것만 기다리는 목록에서 뺍니다.
+    if (request.isNavigationRequest()) for (const other of state.pending) if (frameOf(other) === frameOf(request)) state.pending.delete(other)
+    state.pending.add(request); state.changed = Date.now()
+  })
+  const done = (request) => { state.pending.delete(request); state.changed = Date.now() }
+  context.on('requestfinished', done)
   // 보안 정책(CSP)이 막아 실제로 나가지 못한 요청을 구분합니다.
-  context.on('requestfailed', (request) => { const item = seen.get(request); if (item) item.blocked = /csp|content.?security/i.test(request.failure()?.errorText ?? '') })
-  const page = await context.newPage()
-  page.setDefaultTimeout(30_000)
-  page.on('pageerror', (error) => !harmless(error.message, '') && problems.push(`${page.url()} ${error.message}`))
-  page.on('console', (message) => message.type() === 'error' && !harmless(message.text(), message.location().url ?? '') && problems.push(`${page.url()} ${message.text()} ${message.location().url ?? ''}`))
-  return page
+  context.on('requestfailed', (request) => { const item = seen.get(request); if (item) item.blocked = /csp|content.?security/i.test(request.failure()?.errorText ?? ''); done(request) })
+  // 복구 시험에서 새로 만든 탭도 처음 탭과 같은 오류 감시를 적용합니다.
+  context.on('page', (page) => { monitorPage(page); page.on('close', () => { for (const request of state.pending) if (frameOf(request)?.page() === page) done(request) }) })
+  return context.newPage()
 }
 async function test(name, run) {
   const started = Date.now()
@@ -130,9 +163,13 @@ await test('홈: 마스코트 비중과 파일 선택 영역 (PC·모바일)', a
 const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
 const textOf = async (bytes) => {
   const doc = await getDocument({ data: new Uint8Array(bytes), verbosity: 0, standardFontDataUrl: 'node_modules/pdfjs-dist/standard_fonts/' }).promise
-  let text = ''
-  for (let i = 1; i <= doc.numPages; i += 1) text += `${(await (await doc.getPage(i)).getTextContent()).items.map((item) => item.str).join('')}\n`
-  return text
+  try {
+    let text = ''
+    for (let i = 1; i <= doc.numPages; i += 1) text += `${(await (await doc.getPage(i)).getTextContent()).items.map((item) => item.str).join('')}\n`
+    return text
+  } finally {
+    await doc.loadingTask.destroy()
+  }
 }
 const tool = (name) => page.getByRole('toolbar', { name: '문서 도구' }).getByRole('button', { name, exact: true })
 const save = async () => {
@@ -402,7 +439,6 @@ await test('한글 문서: 저장하지 않고 창을 닫아도 이어서 편집
   const context = page.context()
   await page.close({ runBeforeUnload: false })
   page = await context.newPage()
-  page.setDefaultTimeout(30_000)
   await page.goto(`${base}/app/hwp/`)
   await page.getByRole('button', { name: '이어서 편집' }).first().click()
   await page.locator('canvas[data-hwp-page="0"]').waitFor({ timeout: 60_000 })
@@ -577,7 +613,7 @@ await test('백업 → 전체 삭제 → 복원', async () => {
   let after = []
   for (let count = 0; count < 60 && after.length < before.length; count += 1) { await other.waitForTimeout(1000); after = await stored(other); const line = (await other.locator('body').innerText()).split('\n').filter((text) => /복원(했|하지)|손상|온전히|실패|error/i.test(text)).join(' ').slice(0, 200); if (line) heard.add(`${count}초 ${line}`) }
   const shown = `백업 ${readFileSync(path).length}바이트 ${[...heard].join(' | ')}`.slice(0, 380)
-  await other.context().close()
+  await closeNormally(other)
   expect(after.length === before.length, `${before.length} → ${after.length} ${shown}`)
   return `문서 ${after.length}개`
 })
@@ -589,6 +625,8 @@ await test('유지: 서식 PDF는 작고, 번호가 겹치지 않으며, 원고�
   fresh.on('request', (request) => /\/fonts\/pdf-v1\//.test(request.url()) && fonts.add(request.url().split('/').pop()))
   await fresh.goto(`${base}/app/format/`)
   const draft = fresh.locator('textarea').first()
+  await draft.waitFor()
+  await settleRequests(fresh)
   await draft.fill('# 합성 보고서\n\n## 1. 배경\n본문입니다.\n\n## 2. 계획\n### 가. 세부\n끝.')
   await fresh.reload()
   await fresh.waitForFunction(() => document.querySelector('textarea')?.value.includes('합성 보고서'), null, { timeout: 5000 })
@@ -601,7 +639,7 @@ await test('유지: 서식 PDF는 작고, 번호가 겹치지 않으며, 원고�
   expect(!/1\.\s*1\.|I\.\s*1\./.test(text), `번호가 겹침: ${text.slice(0, 80)}`)
   expect(bytes.length < 60_000, `PDF ${bytes.length}바이트`)
   expect(![...fonts].some((name) => name.includes('full')), `큰 글꼴까지 받음 ${[...fonts]}`)
-  await fresh.context().close()
+  await closeNormally(fresh)
   return `${bytes.length}바이트, 받은 글꼴 ${[...fonts].join(', ')}`
 })
 
@@ -609,6 +647,8 @@ await test('유지: 지원서 입력이 바로 새로고침해도 남고, 초기
   const fresh = await open()
   await fresh.goto(`${base}/app/apply/`)
   const company = fresh.getByLabel('지원 회사')
+  await company.waitFor()
+  await settleRequests(fresh)
   await company.fill('합성 기관')
   await fresh.reload()
   expect((await company.inputValue()) === '합성 기관', '입력이 사라짐')
@@ -616,7 +656,7 @@ await test('유지: 지원서 입력이 바로 새로고침해도 남고, 초기
   fresh.on('dialog', (dialog) => { asked += 1; void dialog.dismiss() })
   await fresh.getByRole('button', { name: '예시 데이터' }).click()
   expect(asked === 1 && (await company.inputValue()) === '합성 기관', '묻지 않고 바꿈')
-  await fresh.context().close()
+  await closeNormally(fresh)
 })
 
 await test('유지: 병합할 때 문제 있는 파일 이름을 알려 줌', async () => {
@@ -628,7 +668,7 @@ await test('유지: 병합할 때 문제 있는 파일 이름을 알려 줌', as
   await fresh.getByRole('status').getByText(/^망가진 파일\.pdf — .*손상/).waitFor()
   // 일부러 낸 오류의 콘솔 기록은 뺍니다.
   problems.splice(0, problems.length, ...problems.filter((item) => !/startxref|merge failed/.test(item)))
-  await fresh.context().close()
+  await closeNormally(fresh)
 })
 
 await test('유지: 페이지 끝에 둔 텍스트가 잘리지 않음', async () => {
@@ -649,11 +689,15 @@ await test('유지: 페이지 끝에 둔 텍스트가 잘리지 않음', async (
   const doc = await waitNew(fresh, 1)
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const pdf = await getDocument({ data: new Uint8Array(await bytesOf(fresh, doc.id)) }).promise
-  const first = await pdf.getPage(1)
-  const width = first.getViewport({ scale: 1 }).width
-  const item = (await first.getTextContent()).items.find((entry) => entry.str?.includes('끝에'))
-  expect(item && item.transform[4] >= 0 && item.transform[4] + item.width <= width + 1, `글자 위치 ${item?.transform[4]}+${item?.width} / ${width}`)
-  await fresh.context().close()
+  try {
+    const first = await pdf.getPage(1)
+    const width = first.getViewport({ scale: 1 }).width
+    const item = (await first.getTextContent()).items.find((entry) => entry.str?.includes('끝에'))
+    expect(item && item.transform[4] >= 0 && item.transform[4] + item.width <= width + 1, `글자 위치 ${item?.transform[4]}+${item?.width} / ${width}`)
+  } finally {
+    await pdf.loadingTask.destroy()
+  }
+  await closeNormally(fresh)
 })
 
 await test('예전 버전 저장소(버전 1)의 문서가 그대로 보임', async () => {
@@ -685,7 +729,7 @@ await test('예전 버전 저장소(버전 1)의 문서가 그대로 보임', as
   }))
   await other.goto(`${base}/app/documents/`)
   await other.getByText('예전 문서.pdf').first().waitFor()
-  await other.context().close()
+  await closeNormally(other)
 })
 
 await test('첫 화면: 넓은 화면의 전체 기능 메뉴, 기능 검색과 분류', async () => {
@@ -836,7 +880,7 @@ await test('휴대전화 화면(390×844): 가로 넘침 없음, 편집기 열�
   await page.waitForTimeout(400)
   const { bytes } = await save()
   const pages = (await PDFDocument.load(bytes)).getPageCount()
-  await page.context().close()
+  await closeNormally(page)
   page = desktop
   expect(pages === 2, `쪽수 ${pages}`)
 })
@@ -879,14 +923,14 @@ if (engine === 'chromium') await test('카카오톡 안: 자동 전환은 한 �
     await direct.goto(`${base}/app/hwp/?doc=x`)
     await direct.waitForTimeout(500)
     expect(moved === 0, '저장한 문서 주소를 넘김')
-    await inApp.context().close()
-    await direct.context().close()
+    await closeNormally(inApp)
+    await closeNormally(direct)
   }
   const normal = await open()
   await normal.goto(`${base}/app/`)
   await normal.waitForTimeout(1200)
   expect((await normal.getByRole('button', { name: '외부 브라우저로 열기' }).count()) === 0, '일반 브라우저에도 안내가 보임')
-  await normal.context().close()
+  await closeNormally(normal)
 })
 
 await test('영어 화면: 한글이 남지 않음', async () => {
@@ -900,7 +944,7 @@ await test('영어 화면: 한글이 남지 않음', async () => {
     const lines = (await other.locator('body').innerText()).split('\n').filter((line) => /[가-힣]/.test(line) && !/한국어/.test(line))
     if (lines.length) left.push(`${path}: ${lines.slice(0, 3).join(' / ')}`)
   }
-  await other.context().close()
+  await closeNormally(other)
   expect(left.length === 0, left.join('\n'))
 })
 
@@ -911,7 +955,7 @@ await test('영어 첫 화면: 지원하지 않는 파일을 놓으면 이유를
   const notice = other.locator('[role=status], [role=alert]').filter({ hasText: /\S/ }).first()
   await notice.waitFor()
   const text = (await notice.innerText()).trim()
-  await other.context().close()
+  await closeNormally(other)
   expect(!/[가-힣]/.test(text), text)
   return text.replace(/\s+/g, ' ').slice(0, 80)
 })
@@ -928,7 +972,8 @@ await test('개인정보: 모든 작업에서 다른 서버로 간 요청과 내
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} 통과`)
 await page.screenshot({ path: `${out}/last.png` })
-if (problems.length) console.log(`\n실패  콘솔 오류 ${problems.length}건\n${[...new Set(problems.map((item) => item.replace(/127[.]0[.]0[.]1:\d+/g, '')))].slice(0, 20).join('\n')}`)
+await closeNormally(page)
 await browser.close()
+if (problems.length) console.log(`\n실패  콘솔 오류 ${problems.length}건\n${[...new Set(problems.map((item) => item.replace(/127[.]0[.]0[.]1:\d+/g, '')))].slice(0, 20).join('\n')}`)
 site.close()
 process.exit(results.every(Boolean) && problems.length === 0 ? 0 : 1)

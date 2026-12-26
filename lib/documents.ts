@@ -56,7 +56,7 @@ export async function saveOutputDocument(input: SaveDocumentInput): Promise<Stor
     updatedAt: now,
     meta: input.meta,
   }
-  await store(() => putDocument(doc))
+  await store(() => putDocument(doc), input.download === false ? null : doc)
   void navigator.storage?.persist?.()
   if (input.activity) {
     await addActivity({ ...input.activity, docId: doc.id })
@@ -70,11 +70,16 @@ export async function saveOutputDocument(input: SaveDocumentInput): Promise<Stor
   return doc
 }
 
-async function store(action: () => Promise<void>): Promise<void> {
+/** 저장 공간이 없어 문서함에 넣지 못하면, 작업한 결과를 잃지 않도록 파일로 바로 내려보냅니다. 열기만 한 문서(rescue=null)는 원본이 기기에 있으므로 알리기만 합니다. */
+async function store(action: () => Promise<void>, rescue: Pick<StoredDocument, 'blob' | 'name'> | null): Promise<void> {
   try {
     await action()
   } catch (error) {
     if ((error as { name?: string })?.name === 'QuotaExceededError') {
+      if (rescue) {
+        downloadBlob(rescue.blob, rescue.name)
+        throw new Error(tr("저장 공간이 부족해 내 문서에는 저장하지 못하고, 결과 파일을 내려받기로 보냈습니다. 받은 파일을 확인한 뒤 설정에서 문서를 정리해 주세요."))
+      }
       throw new Error(tr("저장 공간이 부족합니다. 설정에서 문서를 정리해 주세요."))
     }
     throw error
@@ -91,7 +96,7 @@ export async function updateOutputDocument(
     ...current, blob: input.blob, size: input.blob.size, mime: input.blob.type || current.mime, pageCount: input.pageCount ?? current.pageCount, updatedAt: Date.now(),
     meta: { ...current.meta, ...input.meta },
   }
-  await store(() => replaceDocument(next))
+  await store(() => replaceDocument(next), input.download === false ? null : next)
   if (input.activity) await addActivity({ ...input.activity, docId: id })
   await revalidateDocuments()
   if (input.download ?? (await getSetting('autoDownload', true))) downloadBlob(next.blob, next.name)
@@ -101,7 +106,7 @@ export async function updateOutputDocument(
 export async function changeDocument(id: string, patch: Partial<Pick<StoredDocument, 'name' | 'folderId' | 'favorite' | 'trashedAt'>>): Promise<void> {
   const current = await getDocument(id)
   if (!current) return
-  await store(() => putDocument({ ...current, ...patch }))
+  await store(() => putDocument({ ...current, ...patch }), null)
   await revalidateDocuments()
 }
 
@@ -111,7 +116,7 @@ export async function duplicateDocument(source: StoredDocument): Promise<StoredD
   const copy: StoredDocument = {
     ...source, id: uid('doc'), name: `${dot > 0 ? source.name.slice(0, dot) : source.name}${tr(" 사본")}${dot > 0 ? source.name.slice(dot) : ''}`, createdAt: now, updatedAt: now, favorite: false,
   }
-  await store(() => putDocument(copy))
+  await store(() => putDocument(copy), null)
   await revalidateDocuments()
   return copy
 }
