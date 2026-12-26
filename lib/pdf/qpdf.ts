@@ -13,7 +13,14 @@ let engineUrl: Promise<string> | null = null
 const loadEngine = () => {
   engineUrl ??= fetch('/engines/qpdf.wasm').then(async (response) => {
     if (!response.ok) throw new Error(`qpdf ${response.status}`)
-    return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'application/wasm' }))
+    // 이 형식의 주소는 엔진이 네트워크를 거치지 않고 직접 풉니다(형식 이름까지 맞아야 합니다).
+    const blob = new Blob([await response.arrayBuffer()], { type: 'application/octet-stream' })
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
   }).catch((error) => {
     engineUrl = null
     throw error

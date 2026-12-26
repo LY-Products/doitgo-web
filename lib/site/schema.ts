@@ -7,7 +7,7 @@ import { FEATURES, type Feature, type Text } from '@/lib/site/content'
 const ORG = `${SITE_URL}/#org`
 const SITE = `${SITE_URL}/#website`
 const APP = `${SITE_URL}/#app`
-export const SOURCE_URL = 'https://github.com/yeeun-lee-bit/doitgo-web'
+export { SOURCE_URL } from '@/lib/site/links'
 const absolute = (path: string, locale: Locale) => SITE_URL + localized(path, locale)
 
 export const organization = {
