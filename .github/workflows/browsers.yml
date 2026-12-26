@@ -53,8 +53,17 @@ jobs:
       - name: 시험
         run: |
           fail=0
+          export STRICT=1 WIDTHS=${{ matrix.channel == 'chrome' && '320,360,390,412,720,768,1024,1440,1920' || '360,1440' }}
+          if [ "${{ matrix.name }}" = 'WebKit (Linux)' ]; then sudo sysctl -qw kernel.core_pattern=/tmp/core.%e.%p; ulimit -c unlimited; fi
           for t in engine sheet ui "forms tests/fixtures" layout audit; do
-            set -- $t; WIDTHS=${{ matrix.channel == 'chrome' && '320,360,390,412,720,768,1024,1440,1920' || '360,1440' }} STRICT=1 node tests/$1.mjs $2 > log.txt 2>&1 || fail=1
+            before=$fail; set -- $t; node tests/$1.mjs $2 > log.txt 2>&1 || fail=1
+            # Linux용 WebKit 시험 브라우저는 화면 합성 부품(ThreadedCompositor)이 스스로 죽는 일이 있습니다(RELEASE_AUDIT.md 2장).
+            # 그 부품이 죽은 기록이 있을 때만 같은 시험을 처음부터 다시 하고, 다시 했다는 사실을 남깁니다. 다른 이유의 실패는 다시 하지 않습니다.
+            if ls /tmp/core.*Compositor* >/dev/null 2>&1; then
+              echo "::warning title=${{ matrix.name }} $1::시험 브라우저의 ThreadedCompositor가 멈춰 처음부터 다시 시험함 (첫 시도: $(grep -E '통과$' log.txt | tail -1))"
+              sudo rm -f /tmp/core.*; fail=$before
+              node tests/$1.mjs $2 > log.txt 2>&1 || fail=1
+            fi
             cat log.txt
             echo "::notice title=${{ matrix.name }} $1::$(grep -E '통과$|점검' log.txt | tail -1 || true)"
             { grep -A2 '^실패' log.txt | grep -v '콘솔\|^통과\|^--' | head -5; grep -A3 '콘솔 오류' log.txt; } | while IFS= read -r l; do echo "::error title=${{ matrix.name }} $1::${l:0:400}"; done || true

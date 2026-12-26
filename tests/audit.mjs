@@ -106,8 +106,8 @@ function outside(a, b, page, boxes, pageB = page) {
 }
 const office = (path, format) => { run('soffice', '--headless', `-env:UserInstallation=file:///tmp/doitgo-lo`, '--convert-to', format, '--outdir', out, path); return `${out}/${path.split('/').pop().replace(/\.[^.]+$/, '')}.${format.split(':')[0]}` }
 
-async function openPdf(page, file) {
-  await page.goto(`${base}/editor/`)
+async function openPdf(page, file, origin = base) {
+  await page.goto(`${origin}/editor/`)
   await page.setInputFiles('input[type=file]', file)
   await page.waitForURL(/doc=/)
   await page.locator('[data-page-id] canvas').first().waitFor()
@@ -607,25 +607,31 @@ await test('설치형 웹앱: manifest와 아이콘, 서비스 워커가 문서�
   const page = await start()
   const manifest = await (await page.request.get(`${base}/manifest.webmanifest`)).json()
   for (const icon of manifest.icons) { const response = await page.request.get(base + icon.src); expect(response.ok(), icon.src); const data = await response.body(); expect(`${data.readUInt32BE(16)}x${data.readUInt32BE(20)}` === icon.sizes, `${icon.src} 크기`) }
-  await openPdf(page, fixture('application.pdf'))
+  // 시험 도구의 '오프라인' 흉내는 WebKit에서 브라우저 안의 파일 읽기까지 막습니다. 그래서 이 시험만의 서버를 띄우고 실제로 끊습니다.
+  let own = process.env.BASE_URL ? null : await serve(['out'])
+  const port = own?.port
+  await openPdf(page, fixture('application.pdf'), own ? `http://127.0.0.1:${port}` : base)
   await tool(page, '텍스트').click(); await page.mouse.click(...(await at(page, 0.3, 0.45))); await properties(page).locator('textarea').fill('오프라인 저장')
   const first = await produce(page, () => save(page), 'online.pdf')
   await page.waitForTimeout(500)
   const lost = []
   page.on('requestfailed', (request) => lost.push(new URL(request.url()).pathname))
-  await page.context().setOffline(true)
+  if (own) own.close()
+  else await page.context().setOffline(true)
   await properties(page).locator('textarea').fill('끊긴 뒤 저장')
   await save(page)
   let updated = false
   for (let i = 0; i < 30 && !updated; i += 1) { await page.waitForTimeout(500); updated = (await stored(page)).find((item) => item.id === first.id)?.updatedAt > first.updatedAt }
   const notice = updated ? '' : (await page.locator('[role=status], [role=alert]').allInnerTexts()).join(' ').replace(/\s+/g, ' ')
-  await page.context().setOffline(false)
+  if (own) own = await serve(['out'], port)
+  else await page.context().setOffline(false)
   expect(updated, `연결이 끊기면 저장되지 않음. 안내: ${notice || '없음'} / 끊긴 뒤 실패한 요청: ${lost.join(', ')}`)
   page.once('dialog', (dialog) => void dialog.accept())
   await page.reload(); await page.locator('[data-page-id] canvas').first().waitFor(); await page.waitForTimeout(1500)
   const cached = await page.evaluate(async () => { const list = []; for (const key of await caches.keys()) for (const request of await (await caches.open(key)).keys()) list.push(new URL(request.url).pathname); return list })
   expect(cached.length > 0, '서비스 워커가 동작하지 않음')
   expect(cached.every((path) => path.startsWith('/_next/static/')), `캐시에 다른 자료: ${cached.find((path) => !path.startsWith('/_next/static/'))}`)
+  own?.close()
   return `캐시 ${cached.length}개는 모두 화면 파일`
 })
 
