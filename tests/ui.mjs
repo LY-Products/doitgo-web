@@ -32,6 +32,7 @@ async function settleRequests(page) {
   }
   throw new Error(`정상 종료 전 요청이 끝나지 않음: ${[...state.pending].slice(0, 5).map((request) => request.url()).join(', ')}`)
 }
+const frameOf = (request) => { try { return request.frame() } catch { return null } } // 서비스 워커가 보낸 요청에는 화면이 없습니다.
 async function closeNormally(page) {
   await settleRequests(page)
   await page.context().close()
@@ -56,6 +57,8 @@ async function open(options = {}) {
   context.on('request', (request) => {
     const item = { method: request.method(), url: request.url(), body: request.postData() }
     seen.set(request, item); requests.push(item)
+    // 새 화면으로 넘어가면 이전 화면의 요청은 취소되고, 끝났다는 신호가 오지 않을 수 있습니다. 그 화면의 것만 기다리는 목록에서 뺍니다.
+    if (request.isNavigationRequest()) for (const other of state.pending) if (frameOf(other) === frameOf(request)) state.pending.delete(other)
     state.pending.add(request); state.changed = Date.now()
   })
   const done = (request) => { state.pending.delete(request); state.changed = Date.now() }
@@ -63,7 +66,7 @@ async function open(options = {}) {
   // 보안 정책(CSP)이 막아 실제로 나가지 못한 요청을 구분합니다.
   context.on('requestfailed', (request) => { const item = seen.get(request); if (item) item.blocked = /csp|content.?security/i.test(request.failure()?.errorText ?? ''); done(request) })
   // 복구 시험에서 새로 만든 탭도 처음 탭과 같은 오류 감시를 적용합니다.
-  context.on('page', monitorPage)
+  context.on('page', (page) => { monitorPage(page); page.on('close', () => { for (const request of state.pending) if (frameOf(request)?.page() === page) done(request) }) })
   return context.newPage()
 }
 async function test(name, run) {
@@ -165,7 +168,7 @@ const textOf = async (bytes) => {
     for (let i = 1; i <= doc.numPages; i += 1) text += `${(await (await doc.getPage(i)).getTextContent()).items.map((item) => item.str).join('')}\n`
     return text
   } finally {
-    await doc.destroy()
+    await doc.loadingTask.destroy()
   }
 }
 const tool = (name) => page.getByRole('toolbar', { name: '문서 도구' }).getByRole('button', { name, exact: true })
@@ -692,7 +695,7 @@ await test('유지: 페이지 끝에 둔 텍스트가 잘리지 않음', async (
     const item = (await first.getTextContent()).items.find((entry) => entry.str?.includes('끝에'))
     expect(item && item.transform[4] >= 0 && item.transform[4] + item.width <= width + 1, `글자 위치 ${item?.transform[4]}+${item?.width} / ${width}`)
   } finally {
-    await pdf.destroy()
+    await pdf.loadingTask.destroy()
   }
   await closeNormally(fresh)
 })

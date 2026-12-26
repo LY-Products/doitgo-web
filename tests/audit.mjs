@@ -294,6 +294,85 @@ await test('상황 6. 저장하지 않고 새로고침: PDF·Excel·입사지원
   await page.waitForFunction(() => [...document.querySelectorAll('main input')].some((node) => node.value === '복구 확인 회사'))
 })
 
+await test('상황 B. 행정 담당자: 한글 이름의 PDF를 끌어다 놓고 → 쪽 순서 변경·회전·삭제 → 제출본', async (start) => {
+  const page = await start()
+  const doc = await PDFDocument.create(); const font = await doc.embedFont(StandardFonts.Helvetica)
+  for (const label of ['PAGE-A', 'PAGE-B', 'PAGE-C', 'PAGE-D']) doc.addPage([595, 842]).drawText(label, { x: 60, y: 760, size: 20, font })
+  const data = Buffer.from(await doc.save()).toString('base64')
+  await page.goto(`${base}/`)
+  await page.waitForTimeout(800)
+  // 파일 탐색기에서 끌어 놓는 것과 같은 신호를 보냅니다.
+  const transfer = await page.evaluateHandle(([content, label]) => { const list = new DataTransfer(); list.items.add(new File([Uint8Array.from(atob(content), (c) => c.charCodeAt(0))], label, { type: 'application/pdf' })); return list }, [data, '2026년 제출 서류 (최종).pdf'])
+  for (const type of ['dragenter', 'dragover', 'drop']) await page.locator('[data-hero-drop]').dispatchEvent(type, { dataTransfer: transfer })
+  await page.waitForURL(/doc=/); await page.locator('[data-page-id] canvas').first().waitFor(); await page.waitForTimeout(1000)
+  const list = page.getByRole('complementary', { name: '페이지 목록' })
+  const select = (number) => list.getByRole('button', { name: new RegExp(`^${number} — 페이지로 이동`) }).click()
+  await list.getByRole('button', { name: '페이지 1 아래로 이동' }).click() // B A C D
+  await select(3); await list.getByRole('button', { name: '페이지 3 회전' }).click() // C를 90도
+  await select(4); await list.getByRole('button', { name: '페이지 4 삭제' }).click() // D 삭제
+  const confirm = page.locator('dialog[open]').getByRole('button', { name: /삭제/ })
+  if (await confirm.isVisible().catch(() => false)) await confirm.click()
+  const saved = await produce(page, () => save(page), 'b.pdf')
+  expect(saved.name.startsWith('2026년 제출 서류 (최종)'), `파일 이름이 바뀜: ${saved.name}`)
+  const result = await PDFDocument.load(readFileSync(saved.path))
+  expect(result.getPageCount() === 3 && result.getPage(2).getRotation().angle === 90 && result.getPage(0).getRotation().angle === 0, '쪽수나 회전이 다름')
+  if (tools.poppler) { pdfOk(saved.path); expect(run('pdftotext', saved.path, '-').match(/PAGE-./g)?.join() === 'PAGE-B,PAGE-A,PAGE-C', '순서가 다름') }
+  return saved.name
+})
+
+await test('처리 중 취소와 재시도: 문자 인식을 멈춘 뒤, 또 잘못된 파일을 고른 뒤에도 바로 다시 쓸 수 있음', async (start) => {
+  const page = await start()
+  await openPdf(page, fixture('scan.pdf'))
+  const count = (await stored(page)).length
+  await tool(page, '문자 인식').click()
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByRole('button', { name: '시작' }).last().click()
+  await page.waitForTimeout(1500)
+  const stop = dialog.getByRole('button', { name: '중단' })
+  await stop.click(); await page.waitForTimeout(2500)
+  expect((await stored(page)).length === count, '취소했는데 문서가 저장됨')
+  await page.keyboard.press('Escape')
+  await tool(page, '텍스트').click(); await page.mouse.click(...(await at(page, 0.3, 0.45))); await properties(page).locator('textarea').fill('취소 뒤 편집')
+  await produce(page, () => save(page), 'after-cancel.pdf')
+  // 일괄 처리도 도중에 멈출 수 있고, 멈춘 문서는 다시 시작할 수 있어야 합니다.
+  await page.goto(`${base}/app/batch/?job=ocr`)
+  await page.locator('input[type=file]').first().setInputFiles([{ name: 'scan.pdf', mimeType: 'application/pdf', buffer: readFileSync(fixture('scan.pdf')) }, { name: 'scan-2.pdf', mimeType: 'application/pdf', buffer: readFileSync(fixture('scan.pdf')) }])
+  const batched = (await stored(page)).length
+  await page.getByRole('button', { name: '시작', exact: true }).click(); await page.getByText(/글자를 읽는 중/).first().waitFor()
+  await page.getByRole('button', { name: '중단' }).click(); await page.getByRole('button', { name: '시작', exact: true, disabled: false }).waitFor()
+  await page.waitForTimeout(1500)
+  expect((await stored(page)).length === batched, '일괄 처리를 멈췄는데 저장됨')
+  await page.goto(`${base}/app/organize/?mode=merge`)
+  const input = page.locator('input[type=file]').first()
+  await input.setInputFiles({ name: '깨진 파일.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nx') }); await page.waitForTimeout(800)
+  for (let round = 1; round <= 3; round += 1) {
+    const remove = page.getByRole('button', { name: '목록 비우기' })
+    if (await remove.isVisible().catch(() => false)) await remove.click()
+    await input.setInputFiles([fixture('application.pdf'), fixture('office-export.pdf')]); await page.getByText('office-export.pdf').first().waitFor()
+    const merged = await produce(page, () => page.getByRole('button', { name: 'PDF 병합', exact: true }).click(), `again-${round}.pdf`)
+    expect((await PDFDocument.load(readFileSync(merged.path))).getPageCount() === 3, `${round}번째 결과의 쪽수`)
+    await page.goto(`${base}/app/organize/?mode=merge`)
+  }
+})
+
+await test('키보드만으로: 첫 화면 → 작업 공간 → 편집기 도구, 초점 표시', async (start) => {
+  const page = await start()
+  await page.goto(`${base}/`)
+  const mod = name === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+  const seen = []; let hidden = 0
+  for (let i = 0; i < 16; i += 1) {
+    await page.keyboard.press(mod)
+    const info = await page.evaluate(() => { const node = document.activeElement; if (!node || node === document.body) return null; const shown = node.matches('input[type=file]') ? node.closest('label') : node; const style = getComputedStyle(shown); return { text: (node.getAttribute('aria-label') ?? node.innerText ?? node.type).trim().slice(0, 20), ring: style.outlineStyle !== 'none' || style.boxShadow !== 'none' } })
+    if (info) { seen.push(info.text); if (!info.ring) hidden += 1 }
+  }
+  expect(seen.some((text) => /본문으로/.test(text)) && seen.some((text) => /작업 공간/.test(text)), `이동 순서: ${seen.join(' → ')}`)
+  expect(hidden === 0, `초점이 보이지 않는 곳 ${hidden}개`)
+  await openPdf(page, fixture('application.pdf'))
+  await tool(page, '텍스트').focus(); await page.keyboard.press('Enter')
+  expect((await tool(page, '텍스트').getAttribute('aria-pressed')) === 'true', 'Enter로 도구가 켜지지 않음')
+  return `${seen.length}곳 이동`
+})
+
 // ── 저장과 배포가 순탄하지 않은 경우 ─────────────────────────────
 await test('저장 공간 부족: 작업한 결과를 잃지 않고 파일로 받을 수 있음', async (start) => {
   const page = await start({}, (context) => context.addInitScript(() => {

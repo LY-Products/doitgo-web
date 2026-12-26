@@ -8,9 +8,23 @@ type Factory = (options: { locateFile: () => string; noInitialRun: boolean }) =>
 /** 종료 코드: 0 정상, 2 오류, 3 경고 */
 export type QpdfResult = { code: number; output: Uint8Array | null }
 
+// 검사할 때마다 새로 받으면, 문서를 연 뒤 연결이 끊겼을 때 저장하지 못합니다. 한 번 받은 엔진을 다시 씁니다.
+let engineUrl: Promise<string> | null = null
+const loadEngine = () => {
+  engineUrl ??= fetch('/engines/qpdf.wasm').then(async (response) => {
+    if (!response.ok) throw new Error(`qpdf ${response.status}`)
+    return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'application/wasm' }))
+  }).catch((error) => {
+    engineUrl = null
+    throw error
+  })
+  return engineUrl
+}
+
 async function run(input: Uint8Array, args: string[], wantsOutput = true): Promise<QpdfResult> {
   const { default: create } = (await import('@neslinesli93/qpdf-wasm')) as unknown as { default: Factory }
-  const qpdf = await create({ locateFile: () => '/engines/qpdf.wasm', noInitialRun: true })
+  const url = await loadEngine()
+  const qpdf = await create({ locateFile: () => url, noInitialRun: true })
   qpdf.FS.writeFile('/in.pdf', input)
   let code: number
   try {
