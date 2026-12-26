@@ -84,22 +84,20 @@ pnpm build
 pnpm preview
 ```
 
-## Roadmap
+## 현재 상태와 한계
 
-- [x] PDF editing and page organization
-- [x] Document templates and signature tools
-- [x] Bilingual interface and public web deployment
-- [ ] Rendering performance and PDF size optimization
-- [ ] Advanced text, table and image editing
-- [ ] OCR and PDF compression
-- [ ] Extended HWP/HWPX and Office format compatibility
-- [ ] Mobile application release
+- [x] PDF 본문 글자 수정, 서명, 양식, 영구 가림, 병합·분할·회전
+- [x] PDF 용량 줄이기, 문자 인식(OCR, 한국어·영어), 비밀번호
+- [x] HWP·HWPX와 XLSX 편집, 형식 변환
+- [x] 한국어·영어 화면, 웹 배포
+- [ ] 모바일 앱 출시
 
-현재 PDF 원본 텍스트 직접 수정, OCR, 완전한 HWP/Office 변환 및 클라우드 동기화는 지원하지 않습니다. 브라우저에 저장된 중요 문서는 별도로 다운로드하고 백업해 주세요.
+지원하지 않는 것: 인증서 전자서명, 배포용·DRM 문서 열기, 공동 편집과 클라우드 동기화, 글꼴·테두리·머리말·각주를 바꾸는 한글 편집, Excel 차트와 피벗 편집, 매크로 문서. Word와 PowerPoint 변환은 글과 표를 옮기며 디자인은 달라집니다.
+브라우저에 저장된 중요한 문서는 따로 내려받아 보관해 주세요. 검수 결과는 [RELEASE_AUDIT.md](RELEASE_AUDIT.md)에 있습니다.
 
 ## Documentation
 
-[Development Guide](docs/DEVELOPMENT.md) · [Deployment](docs/DEPLOY_CLOUDFLARE.md) · [SEO](docs/seo-setup.md) · [Test Results](TEST_RESULTS.md) · [Release Checklist](RELEASE_CHECKLIST.md)
+[Development Guide](docs/DEVELOPMENT.md) · [Deployment](docs/DEPLOY_CLOUDFLARE.md) · [SEO](docs/seo-setup.md) · [Release Audit](RELEASE_AUDIT.md) · [Test Results](TEST_RESULTS.md) · [Release Checklist](RELEASE_CHECKLIST.md)
 
 ## Feedback & License
 
