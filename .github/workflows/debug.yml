@@ -1,0 +1,26 @@
+name: debug-webkit
+on: { push: { branches: ['debug/**'] } }
+jobs:
+  run:
+    name: ${{ matrix.cache }} ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { cache: [immutable, no-store], n: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          [ "${{ matrix.cache }}" = no-store ] && sed -i "s/path.startsWith('\/_next\/static\/')/false/" tests/server.mjs
+          grep -c "false ?" tests/server.mjs || true
+          (while true; do echo "$(date +%T) $(free -m | awk '/Mem/{print $3"/"$2}') $(ps -eo rss,comm --sort=-rss | head -4 | tail -3 | tr '\n' ' ')"; sleep 5; done) > mem.txt &
+          DEBUG=pw:browser BROWSER=webkit node tests/ui.mjs > log.txt 2> err.txt || true
+          echo "::notice title=결과::$(grep -c '^통과' log.txt) $(tail -1 log.txt)"
+          echo "::notice title=메모리 최대::$(sort -t' ' -k2 -n mem.txt | awk '{print $2}' | sort -n | tail -1) / $(tail -1 mem.txt)"
+          grep -B1 -A3 -m2 "Target crashed" log.txt | head -8 | while IFS= read -r l; do echo "::warning title=멈춤::$l"; done || true
+          grep -iE "crash|segfault|assert|terminate|out of memory|signal|killed|fault" err.txt | cut -c1-400 | sort | uniq -c | sort -rn | head -8 | while IFS= read -r l; do echo "::warning title=브라우저 기록::$l"; done || true
+          sudo dmesg | grep -iE "segfault|oom|killed|trap|WebKit|WPE" | tail -5 | while IFS= read -r l; do echo "::warning title=dmesg::$l"; done || true
