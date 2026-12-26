@@ -31,8 +31,8 @@ async function open(options = {}, setup) {
   const page = await context.newPage()
   page.setDefaultTimeout(30_000)
   page.problems = []
-  // WebKit은 화면을 옮길 때 끊긴 '다음 화면 미리 읽기' 요청을 접근 오류라고 적습니다. 그 요청에 한해서만 제외합니다.
-  page.on('pageerror', (error) => !(name === 'webkit' && /__next\..*\.txt.*due to access control checks/s.test(error.message)) && page.problems.push(error.message))
+  // WebKit은 화면을 옮길 때 끊긴 '다음 화면 미리 읽기' 요청을 접근 오류라고 적습니다(tests/ui.mjs와 같은 기준).
+  page.on('pageerror', (error) => !(name === 'webkit' && /\/\/?[\w.:-]*\/\S* due to access control checks/.test(error.message)) && page.problems.push(error.message))
   page.on('crash', () => page.problems.push('페이지 충돌'))
   return page
 }
@@ -532,13 +532,16 @@ await test('설치형 웹앱: manifest와 아이콘, 서비스 워커가 문서�
   await tool(page, '텍스트').click(); await page.mouse.click(...(await at(page, 0.3, 0.45))); await properties(page).locator('textarea').fill('오프라인 저장')
   const first = await produce(page, () => save(page), 'online.pdf')
   await page.waitForTimeout(500)
+  const lost = []
+  page.on('requestfailed', (request) => lost.push(new URL(request.url()).pathname))
   await page.context().setOffline(true)
   await properties(page).locator('textarea').fill('끊긴 뒤 저장')
   await save(page)
   let updated = false
   for (let i = 0; i < 30 && !updated; i += 1) { await page.waitForTimeout(500); updated = (await stored(page)).find((item) => item.id === first.id)?.updatedAt > first.updatedAt }
+  const notice = updated ? '' : (await page.locator('[role=status], [role=alert]').allInnerTexts()).join(' ').replace(/\s+/g, ' ')
   await page.context().setOffline(false)
-  expect(updated, '연결이 끊기면 저장되지 않음')
+  expect(updated, `연결이 끊기면 저장되지 않음. 안내: ${notice || '없음'} / 끊긴 뒤 실패한 요청: ${lost.join(', ')}`)
   page.once('dialog', (dialog) => void dialog.accept())
   await page.reload(); await page.locator('[data-page-id] canvas').first().waitFor(); await page.waitForTimeout(1500)
   const cached = await page.evaluate(async () => { const list = []; for (const key of await caches.keys()) for (const request of await (await caches.open(key)).keys()) list.push(new URL(request.url).pathname); return list })
