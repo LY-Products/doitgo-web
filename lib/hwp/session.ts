@@ -18,6 +18,8 @@ export type Picture = { bytes: Uint8Array; extension: 'png' | 'jpg'; width: numb
 export type SaveReport = { bytes: Uint8Array; pageCount: number; method: 'preserved' | 'engine'; changedParagraphs?: number; notes: string[] }
 
 const ok = (json: string) => (JSON.parse(json) as { ok?: boolean }).ok !== false
+/** 두잇고가 함께 제공해 원래 글꼴 그대로 보이는 것 */
+const BUILT_IN = /^(나눔명조|nanum ?myeongjo|pretendard)$/i
 const HU_PER_PX = 75
 const HU_PER_MM = 7200 / 25.4
 
@@ -291,7 +293,7 @@ export class HwpSession {
     } finally {
       this.doc.setAnnotateMetricFont(false)
     }
-    return [...found].map(([name, measured]) => ({ name, measured, installed: isInstalled(name) }))
+    return [...found].map(([name, measured]) => ({ name, measured, installed: BUILT_IN.test(name) || isInstalled(name) }))
   }
 
   /** 비정상 종료에 대비한 초안. 검사 없이 빠르게 만듭니다. */

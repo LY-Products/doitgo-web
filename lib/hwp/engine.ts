@@ -1,5 +1,6 @@
 import type { HwpDocument } from '@rhwp/core'
 import { fetchPacked } from '@/lib/fetch-packed'
+import { assertZipSize } from '@/lib/inspect/zip'
 import { isDistributionHwp } from '@/lib/hwp/structure'
 import { tr } from '@/lib/i18n'
 
@@ -44,6 +45,13 @@ export class HwpPasswordNeeded extends Error {
 
 export async function openHwp(bytes: Uint8Array, password?: string): Promise<HwpDocument> {
   if (isDistributionHwp(bytes)) throw new Error(tr("작성자가 배포용으로 잠근 문서라 열지 않습니다. 문서를 보낸 곳에 편집할 수 있는 파일이나 PDF를 요청해 주세요."))
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
+    try {
+      assertZipSize(bytes)
+    } catch (error) {
+      throw error instanceof Error && !('code' in error) ? error : new Error(tr("한글 문서를 열지 못했습니다. 파일이 손상되었거나 배포용으로 잠긴 문서일 수 있습니다."))
+    }
+  }
   const { HwpDocument: Doc } = await loadHwpEngine()
   try {
     return password === undefined ? new Doc(bytes) : Doc.openWithPassword(bytes, password)

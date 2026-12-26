@@ -2117,4 +2117,5 @@ export const en: Record<string, string> = {
   "저장 공간이 부족해 내 문서에는 저장하지 못하고, 결과 파일을 내려받기로 보냈습니다. 받은 파일을 확인한 뒤 설정에서 문서를 정리해 주세요.": "There is not enough storage to save to My documents, so the result was sent to your downloads. Check that file, then clear some documents in Settings.",
   "이 문서에는 HWP로 저장하면 파일이 손상될 수 있는 요소(숨은 설명 등)가 있어 저장을 멈췄습니다. HWPX나 PDF로 저장해 주세요.": "This document has an element (such as a hidden comment) that could damage the file when saved as HWP, so saving was stopped. Save as HWPX or PDF instead.",
   "작성자가 배포용으로 잠근 문서라 열지 않습니다. 문서를 보낸 곳에 편집할 수 있는 파일이나 PDF를 요청해 주세요.": "The author locked this file for distribution, so it is not opened. Ask the sender for an editable file or a PDF.",
+  "대체 글꼴 {0}개": "{0} substituted fonts",
 }

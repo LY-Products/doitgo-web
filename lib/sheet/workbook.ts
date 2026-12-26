@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
+import { assertZipSize } from '@/lib/inspect/zip'
 import { parseInput, type CellInput } from './input'
 import {
   absoluteName, cellName, columnIndex, contains, inside, intersects, mapReferences, mentionsSheet, moveFormula, moveIndex, moveRange, parseCell, parseRange, quoteSheet, rangeName, renameInFormula,
@@ -778,13 +779,11 @@ export class XlsxBook {
     if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error(tr("암호가 걸렸거나 예전 형식(.doc, .xls, .ppt)인 문서입니다. 암호를 풀고 .docx, .xlsx, .pptx로 저장한 파일을 사용해 주세요."))
     let files: Record<string, Uint8Array>
     try {
-      let total = 0
-      files = unzipSync(bytes, { filter: (file) => {
-        total += file.originalSize
-        if (total > 400 * 1024 * 1024) throw new Error('too large')
-        return true
-      } })
-    } catch {
+      assertZipSize(bytes)
+      files = unzipSync(bytes)
+    } catch (error) {
+      // fflate의 오류에는 code가 있습니다. 크기 제한은 그대로 알려 줍니다.
+      if (error instanceof Error && !('code' in error)) throw error
       throw new Error(tr("Excel 문서(.xlsx)가 아니거나 내용이 손상되었습니다."))
     }
     const book = new XlsxBook(files)

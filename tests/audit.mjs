@@ -16,7 +16,8 @@ const base = process.env.BASE_URL?.replace(/\/$/, '') ?? `http://127.0.0.1:${sit
 const browser = await playwright[name].launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {})
 const fixture = (file) => `tests/fixtures/${file}`
 const has = (command, arg = '--version') => { try { execFileSync(command, [arg], { stdio: 'ignore' }); return true } catch (error) { return error.code !== 'ENOENT' } }
-const tools = { poppler: has('pdftotext', '-v'), qpdf: has('qpdf'), office: has('soffice') }
+// Git for Windows에 든 옛 pdftotext는 한글을 읽지 못하므로, 짝이 되는 pdfinfo까지 있을 때만 씁니다.
+const tools = { poppler: has('pdftotext', '-v') && has('pdfinfo', '-v'), qpdf: has('qpdf'), office: has('soffice') }
 console.log(`${name} ${browser.version()}  외부 확인 도구: ${Object.entries(tools).filter(([, ok]) => ok).map(([key]) => key).join(', ') || '없음'}`)
 const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] })
 const expect = (value, message) => { if (!value) throw new Error(message) }
@@ -30,7 +31,8 @@ async function open(options = {}, setup) {
   const page = await context.newPage()
   page.setDefaultTimeout(30_000)
   page.problems = []
-  page.on('pageerror', (error) => page.problems.push(error.message))
+  // WebKit은 화면을 옮길 때 끊긴 '다음 화면 미리 읽기' 요청을 접근 오류라고 적습니다. 그 요청에 한해서만 제외합니다.
+  page.on('pageerror', (error) => !(name === 'webkit' && /__next\..*\.txt.*due to access control checks/s.test(error.message)) && page.problems.push(error.message))
   page.on('crash', () => page.problems.push('페이지 충돌'))
   return page
 }
@@ -426,7 +428,7 @@ await test('압축 폭탄: 작은 파일이 크게 풀려도 화면이 죽지 �
     messages.push(`${file}: ${(await notice.first().innerText({ timeout: 500 }).catch(() => '안내 없음')).replace(/\s+/g, ' ').slice(0, 70)}`)
     expect(await page.evaluate(() => 1 + 1) === 2, '화면이 멈춤')
   }
-  expect(!messages.some((item) => item.endsWith('안내 없음')), messages.join(' / '))
+  expect(messages.every((item) => item.includes('크기가 너무 큽니다')), messages.join(' / '))
   return `${Math.round(bomb.length / 1024)}KB → 600MB. ${messages.join(' / ')}`
 })
 
@@ -439,6 +441,39 @@ await test('50MB를 넘는 파일: 읽기 전에 막음', async (start) => {
     await page.getByText(/50\s?MB/).filter({ hasText: /(넘|초과|이하|까지|큽|커)/ }).first().waitFor({ timeout: 10_000 })
     expect(!/doc=/.test(page.url()), `${path}에서 열림`)
   }
+})
+
+await test('한글: 기관 문서에 흔한 글꼴 6종이 없으면 이름과 대체 사실을 저장 전에 알림 (PC·휴대전화)', async (start) => {
+  const names = ['맑은 고딕', '신명조', '휴먼명조', '함초롬바탕', '바탕', '나눔명조']
+  const parts = unzipSync(new Uint8Array(readFileSync(fixture('consent.hwpx'))))
+  let header = strFromU8(parts['Contents/header.xml'])
+  let section = strFromU8(parts['Contents/section0.xml'])
+  // 글꼴 목록에 6종을 넣고, 글자 모양 6개가 하나씩 쓰게 한 뒤 본문의 글자 조각에 돌아가며 붙입니다.
+  header = header.replace(/(<hh:fontface [^>]*?)fontCnt="\d+"([^>]*>)[\s\S]*?(<\/hh:fontface>)/g, (_, a, b, c) => `${a}fontCnt="6"${b}${names.map((face, id) => `<hh:font id="${id}" face="${face}" type="TTF" isEmbedded="0"/>`).join('')}${c}`)
+  let turn = 0
+  header = header.replace(/<hh:fontRef [^>]*\/>/g, () => { const id = turn++ % 6; return `<hh:fontRef hangul="${id}" latin="${id}" hanja="${id}" japanese="${id}" other="${id}" symbol="${id}" user="${id}"/>` })
+  const shapes = [...header.matchAll(/<hh:charPr id="(\d+)"/g)].map((m) => m[1])
+  let part = 0
+  section = section.replace(/(<hp:run charPrIDRef=)"\d+"([^>]*><hp:t>[^<\s])/g, (_, a, b) => `${a}"${shapes[part++ % 6]}"${b}`)
+  parts['Contents/header.xml'] = strToU8(header); parts['Contents/section0.xml'] = strToU8(section)
+  const buffer = Buffer.from(zipSync(parts))
+  const report = []
+  for (const phone of [false, true]) {
+    if (phone && name === 'firefox') continue
+    const page = await start(phone ? { ...playwright.devices['Pixel 7'], defaultBrowserType: undefined, locale: 'ko-KR' } : {})
+    await page.goto(`${base}/app/hwp/`)
+    await page.setInputFiles('input[type=file]', { name: '글꼴.hwpx', mimeType: '', buffer })
+    await page.locator('canvas[data-hwp-page="0"]').waitFor({ timeout: 60_000 }); await page.waitForTimeout(800)
+    if (phone) { await page.getByText(/대체 글꼴 \d+개/).first().waitFor(); await page.screenshot({ path: `${out}/fonts-phone.png` }); await page.context().close(); continue }
+    const listed = await page.getByRole('complementary', { name: '문서 도구' }).innerText()
+    // 이 컴퓨터에 깔린 글꼴은 목록에 없는 것이 맞습니다. 나눔명조는 두잇고가 함께 제공합니다.
+    report.push(...names.map((face) => `${face} ${new RegExp(`(^|\\n)${face}`).test(listed) ? '없음으로 표시' : '표시 안 됨(사용 가능)'}`))
+    await page.context().close()
+  }
+  const expected = names.filter((face) => face !== '나눔명조')
+  expect(report.includes('나눔명조 표시 안 됨(사용 가능)'), '함께 제공하는 나눔명조를 없는 글꼴로 표시함')
+  if (process.platform === 'linux') expect(expected.every((face) => report.includes(`${face} 없음으로 표시`)), report.join(', '))
+  return report.join(', ')
 })
 
 await test('한글: 배포용으로 잠근 문서는 열지 않음', async (start) => {
