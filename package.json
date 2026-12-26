@@ -13,6 +13,7 @@
     "test:ui": "node tests/ui.mjs",
     "test:engine": "node scripts/copy-engines.mjs && node tests/engine.mjs",
     "check": "pnpm typecheck && pnpm check:i18n",
+    "test:audit": "node tests/audit.mjs",
     "test:seo": "node tests/seo.mjs",
     "test:sheet": "node tests/sheet.mjs",
     "test:forms": "node tests/forms.mjs",

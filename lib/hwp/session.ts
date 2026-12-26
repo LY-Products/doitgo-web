@@ -3,6 +3,7 @@ import { blocksToText, countBlocks } from '@/lib/convert/blocks'
 import { parseHwpx } from '@/lib/convert/hwpx'
 import { isInstalled, loadUserFonts } from '@/lib/fonts/user-fonts'
 import { openHwp } from '@/lib/hwp/engine'
+import { exportCheckedHwp } from '@/lib/hwp/structure'
 import { preserveHwpx } from '@/lib/hwp/preserve'
 import { tr } from '@/lib/i18n'
 
@@ -320,7 +321,7 @@ export class HwpSession {
         notes.push(tr("원본에서 고친 곳만 바꾸는 저장을 쓸 수 없어 문서를 새로 썼습니다. 일부 숨은 정보(책갈피, 글자 스타일 이름)가 빠질 수 있습니다."))
       }
     }
-    bytes ??= format === 'hwpx' ? this.doc.exportHwpx() : this.doc.exportHwp()
+    bytes ??= format === 'hwpx' ? this.doc.exportHwpx() : exportCheckedHwp(this.doc)
     const reopened = await this.check(bytes, expected)
     if (reopened !== pages) notes.push(tr("다시 열었을 때 쪽수가 {0}쪽에서 {1}쪽으로 달라졌습니다. 배치를 확인해 주세요.", [pages, reopened]))
     if (this.password) notes.push(tr("저장한 파일에는 비밀번호가 걸려 있지 않습니다."))

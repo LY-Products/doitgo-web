@@ -4,12 +4,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { Plus, X } from 'lucide-react'
+import { EDITOR_TABS_KEY } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { tr } from '@/lib/i18n'
 
 type Tab = { id: string; name: string }
 // 이 창에서 연 문서 목록. 편집 내용은 문서별로 자동 저장되므로 탭을 오가도 사라지지 않습니다.
-const KEY = 'doitgo.editor.tabs'
+const KEY = EDITOR_TABS_KEY
 
 function read(): Tab[] {
   try {

@@ -1,6 +1,7 @@
 import { PDFDocument } from 'pdf-lib'
 import type { HwpDocument } from '@rhwp/core'
 import { createHwp, loadHwpEngine, openHwp } from '@/lib/hwp/engine'
+import { exportCheckedHwp } from '@/lib/hwp/structure'
 import { SvgPdfWriter } from '@/lib/pdf/svg'
 import { extractPdfText } from '@/lib/pdf/pdfjs'
 import { normalizeText } from '@/lib/pdf/fonts'
@@ -154,7 +155,7 @@ export async function convertDocument({ name, bytes, target, password, onProgres
         return await finish([file(result.bytes, { pageCount: result.pageCount })])
       }
       if (target === 'hwpx' || target === 'hwp') {
-        const exported = target === 'hwpx' ? doc.exportHwpx() : doc.exportHwp()
+        const exported = target === 'hwpx' ? doc.exportHwpx() : exportCheckedHwp(doc)
         warnings.push(tr("공개 엔진으로 저장한 파일입니다. 제출 전에 한컴오피스나 한컴독스에서 열어 확인해 주세요."))
         return await finish([file(exported)])
       }
@@ -178,7 +179,7 @@ export async function convertDocument({ name, bytes, target, password, onProgres
           tr("보이는 배치를 우선해 글상자와 선으로 옮겼습니다. 표처럼 보여도 한글의 표 기능으로는 편집되지 않습니다."),
           tr("공개 엔진으로 저장한 파일입니다. 제출 전에 한컴오피스나 한컴독스에서 열어 확인해 주세요."),
         )
-        return await finish([file(target === 'hwpx' ? doc.exportHwpx() : doc.exportHwp())])
+        return await finish([file(target === 'hwpx' ? doc.exportHwpx() : exportCheckedHwp(doc))])
       } finally {
         doc.free()
       }
@@ -245,7 +246,7 @@ export async function convertDocument({ name, bytes, target, password, onProgres
       return await finish([file(result.bytes, { pageCount: result.pageCount })])
     }
     warnings.push(tr("공개 엔진으로 저장한 파일입니다. 제출 전에 한컴오피스나 한컴독스에서 열어 확인해 주세요."))
-    return await finish([file(target === 'hwpx' ? doc.exportHwpx() : doc.exportHwp())])
+    return await finish([file(target === 'hwpx' ? doc.exportHwpx() : exportCheckedHwp(doc))])
   } finally {
     doc.free()
   }

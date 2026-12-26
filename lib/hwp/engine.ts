@@ -1,5 +1,6 @@
 import type { HwpDocument } from '@rhwp/core'
 import { fetchPacked } from '@/lib/fetch-packed'
+import { isDistributionHwp } from '@/lib/hwp/structure'
 import { tr } from '@/lib/i18n'
 
 /** rhwp(MIT) 엔진. HWP·HWPX를 기기 안에서 읽고 배치하고 저장합니다. 한글과컴퓨터와 관계없는 공개 구현입니다. */
@@ -42,6 +43,7 @@ export class HwpPasswordNeeded extends Error {
 }
 
 export async function openHwp(bytes: Uint8Array, password?: string): Promise<HwpDocument> {
+  if (isDistributionHwp(bytes)) throw new Error(tr("작성자가 배포용으로 잠근 문서라 열지 않습니다. 문서를 보낸 곳에 편집할 수 있는 파일이나 PDF를 요청해 주세요."))
   const { HwpDocument: Doc } = await loadHwpEngine()
   try {
     return password === undefined ? new Doc(bytes) : Doc.openWithPassword(bytes, password)
