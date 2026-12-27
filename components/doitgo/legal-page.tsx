@@ -34,7 +34,7 @@ export function LegalPage({
           {t(title)}
         </h1>
         <p className="mt-3 text-xs text-muted-foreground">
-          {t('초안입니다. 출시 전 운영자명·문의처·시행일 확정과 법률 검토가 필요합니다.')}
+          {t('시행일: 2026년 12월 27일')}
         </p>
 
         <div className="mt-10 border-t border-foreground">

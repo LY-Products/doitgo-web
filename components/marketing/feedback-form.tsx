@@ -2,9 +2,9 @@
 
 import { useState } from 'react'
 import type { Locale } from '@/lib/i18n'
-import { SOURCE_URL } from '@/lib/site/links'
+import { CONTACT_EMAIL, SOURCE_URL } from '@/lib/site/links'
 
-const EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL
+const EMAIL = CONTACT_EMAIL
 const FORM_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL
 
 const TEXT = {
