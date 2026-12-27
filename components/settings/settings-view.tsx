@@ -282,7 +282,7 @@ export function SettingsView() {
                   
                   <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <p className="text-pretty text-[14px] leading-relaxed">
-                    {tr("계정과 광고용 쿠키·추적 도구가 없습니다. 파일 내용을 분석하거나 광고에 활용하지 않습니다.")}</p>
+                    {tr("계정과 광고용 쿠키가 없고, 이 작업 화면에서는 방문 통계도 불러오지 않습니다. 파일 내용을 분석하거나 광고에 활용하지 않습니다.")}</p>
                 </li>
                 <li className="flex items-start gap-3">
                   

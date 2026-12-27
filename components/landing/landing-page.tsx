@@ -10,7 +10,7 @@ import { toolById } from '@/lib/tools'
 import { tr, type Locale } from '@/lib/i18n'
 import { localized } from '@/lib/site/config'
 import { homeSchema } from '@/lib/site/schema'
-import { Analytics } from '@/components/marketing/analytics'
+import { LeaveAnalyticsBehind } from '@/components/marketing/analytics'
 
 const ring = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40'
 const primary = `inline-flex h-12 items-center justify-center rounded-[4px] bg-foreground px-6 text-[15px] font-semibold text-background transition-opacity hover:opacity-85 ${ring}`
@@ -317,7 +317,7 @@ export function Landing({ locale }: { locale: Locale }) {
         <Closing locale={locale} />
       </main>
       <SiteFooter locale={locale} />
-      <Analytics />
+      <LeaveAnalyticsBehind />
     </div>
   )
 }

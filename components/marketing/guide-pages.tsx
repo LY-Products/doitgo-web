@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { ANALYTICS_TOKEN } from '@/components/marketing/analytics'
 import { JsonLd } from '@/components/marketing/json-ld'
 import { MarketingShell } from '@/components/marketing/shell'
 import { tr, type Locale } from '@/lib/i18n'
@@ -204,15 +203,15 @@ export const PROCESSING: { answer: Text; facts: { title: Text; text: Text; file:
   },
   facts: [
     { title: { ko: '서버 프로그램이 없는 정적 사이트', en: 'A static site with no server code' }, text: { ko: 'Next.js의 정적 내보내기로 만든 파일을 Cloudflare Pages가 전달합니다. 업로드를 받는 주소(API)가 코드에 없습니다.', en: 'Files are produced by Next.js static export and delivered by Cloudflare Pages. There is no upload endpoint in the code.' }, file: 'next.config.mjs' },
-    { title: { ko: '다른 서버로의 전송을 브라우저가 막음', en: 'The browser blocks sending data elsewhere' }, text: { ko: '보안 정책(Content-Security-Policy)의 connect-src를 이 사이트로 제한했습니다. 화면의 코드가 다른 서버로 데이터를 보내려 해도 브라우저가 거부합니다.', en: 'The Content-Security-Policy limits connect-src to this site, so the browser refuses if page code tries to send data to another server.' }, file: 'public/_headers' },
+    { title: { ko: '다른 서버로의 전송을 브라우저가 막음', en: 'The browser blocks sending data elsewhere' }, text: { ko: '편집기와 내 문서 등 문서를 다루는 화면은 보안 정책(Content-Security-Policy)의 connect-src를 이 사이트로 제한했습니다. 화면의 코드가 다른 서버로 데이터를 보내려 해도 브라우저가 거부합니다.', en: 'On screens that handle documents, such as the editor and My documents, the Content-Security-Policy limits connect-src to this site, so the browser refuses if page code tries to send data to another server.' }, file: 'public/_headers' },
     { title: { ko: '처리 엔진을 내려받아 기기에서 실행', en: 'Engines run on your device' }, text: { ko: 'PDF는 PDF.js·pdf-lib·qpdf, 한글 문서는 rhwp, 문자 인식은 Tesseract를 씁니다. 모두 공개 소프트웨어이며 WebAssembly나 JavaScript로 브라우저 안에서 돌아갑니다.', en: 'PDF work uses PDF.js, pdf-lib and qpdf; HWP uses rhwp; OCR uses Tesseract. All are open source and run in the browser as WebAssembly or JavaScript.' }, file: 'docs/third-party.md' },
     { title: { ko: '문서는 IndexedDB에 저장', en: 'Documents are stored in IndexedDB' }, text: { ko: '연 문서, 서명, 버전 기록, 작성 중인 내용은 브라우저의 IndexedDB에 저장합니다. 이 저장소는 사이트와 브라우저마다 나뉘어 있어 다른 사이트가 읽을 수 없습니다.', en: 'Opened documents, signatures, version history and drafts are kept in the browser’s IndexedDB. It is separated by site and browser, so other sites cannot read it.' }, file: 'lib/db.ts' },
     { title: { ko: '문서는 캐시하지 않음', en: 'Documents are never cached' }, text: { ko: '서비스 워커는 화면 파일만 저장하고 이용자 문서는 다루지 않습니다.', en: 'The service worker stores interface files only and does not handle your documents.' }, file: 'public/sw.js' },
   ],
   checks: [
     { ko: 'Chrome이나 Edge에서 F12를 눌러 개발자 도구를 열고 ‘네트워크’ 탭을 봅니다.', en: 'In Chrome or Edge, press F12 and open the Network tab.' },
-    { ko: '문서를 열고 고치고 저장합니다.', en: 'Open, edit and save a document.' },
-    { ko: '목록의 요청이 모두 GET 또는 HEAD이고 이 사이트의 글꼴·엔진·화면 파일인지 확인합니다. 문서를 담아 보내는 요청(POST, PUT)은 없습니다.', en: 'Check that every request is GET or HEAD and fetches fonts, engines or page files from this site. There is no request carrying your document (POST or PUT).' },
+    { ko: '편집기나 내 문서에서 문서를 열고 고치고 저장합니다.', en: 'Open, edit and save a document in the editor or My documents.' },
+    { ko: '편집 화면에서 생긴 요청이 모두 GET 또는 HEAD이고 이 사이트의 글꼴·엔진·화면 파일인지 확인합니다. 문서를 담아 보내는 요청(POST, PUT)은 없습니다. 소개 페이지에는 방문 통계 요청(cloudflareinsights.com)이 하나 더 보입니다.', en: 'Check that every request made on the editing screen is GET or HEAD and fetches fonts, engines or page files from this site. There is no request carrying your document (POST or PUT). Information pages also show a visit statistics request (cloudflareinsights.com).' },
     { ko: '소스 코드에서 직접 확인하려면 아래 GitHub 저장소를 봅니다.', en: 'To check the source yourself, see the GitHub repository below.' },
   ],
   limits: [
@@ -220,7 +219,7 @@ export const PROCESSING: { answer: Text; facts: { title: Text; text: Text; file:
     { ko: '브라우저 저장소의 문서는 따로 암호화하지 않습니다. 같은 컴퓨터 계정을 쓰는 사람은 볼 수 있으니 공용 기기에서는 작업 후 삭제하세요.', en: 'Documents in browser storage are not separately encrypted. Anyone using the same computer account can see them, so delete them on shared devices.' },
     { ko: '접속 IP와 요청 주소 같은 일반 접속 기록은 호스팅 사업자(Cloudflare)가 처리할 수 있습니다.', en: 'The hosting provider, Cloudflare, may process ordinary access logs such as IP address and requested URL.' },
     { ko: '브라우저 확장 프로그램이나 기기의 악성 프로그램까지 막아 주지는 못합니다.', en: 'It cannot protect against browser extensions or malware on your device.' },
-    ...(ANALYTICS_TOKEN ? [{ ko: '소개 페이지에서는 방문 수를 세기 위해 Cloudflare Web Analytics로 주소와 유입 경로를 보냅니다. 문서와 입력 내용은 포함되지 않으며, 보안 정책은 이 통계 주소만 예외로 허용합니다.', en: 'Information pages send their address and referrer to Cloudflare Web Analytics to count visits. Documents and input are not included, and the security policy makes an exception for this address only.' }] : []),
+    { ko: '소개 페이지에서는 방문 수를 세기 위해 Cloudflare Web Analytics로 페이지 주소, 유입 경로, 화면 속도를 보냅니다. 문서를 다루는 화면에서는 불러오지 않으며 문서와 입력 내용은 포함되지 않습니다.', en: 'Information pages send their address, the referrer and loading speed to Cloudflare Web Analytics to count visits. It is not loaded on screens that handle documents, and documents and input are not included.' },
     { ko: '외부 기관의 보안 인증을 받은 서비스는 아닙니다.', en: 'It has not been certified by an outside security body.' },
   ],
   faq: [

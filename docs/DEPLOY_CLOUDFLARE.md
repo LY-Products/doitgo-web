@@ -113,7 +113,7 @@ curl -sI https://doitgo.pages.dev/pdf-tools.html | head -1   # 301 → /app/orga
 - [ ] `robots.txt`에 `OAI-SearchBot` 허용과 `Sitemap:` 주소가 표시
 - [ ] `/_headers`의 CSP로 PDF.js(worker, wasm)가 정상 동작 (콘솔 오류 없음)
 - [ ] 모바일 폭에서 하단 도구 막대와 시트가 동작
-- [ ] Cloudflare 대시보드에서 **Web Analytics**를 켤 경우, 별도 스크립트 없이 호스팅 통계만 사용하며 방침 문구와 맞는지 확인
+- [ ] **Web Analytics**는 Cloudflare의 자동 삽입을 쓰며 소개 페이지에서만 집계됨을 확인(`docs/seo-setup.md` 5장)
 
 ## 8. Google Search Console · Bing
 

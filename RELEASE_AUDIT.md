@@ -92,7 +92,7 @@ PR의 Checks에서 확인하세요. 시험 항목은 다음과 같습니다.
 - 파일 이름·셀에 넣은 스크립트가 실행되지 않음. 손상 파일 12종은 이유를 안내. 50MB 초과는 읽기 전에 차단
 - 보안 헤더: CSP(외부 연결 차단), HSTS, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy
 - 알려진 취약점이 있는 의존성 0건(`pnpm audit --prod`). 코드에 드러난 키 없음. GPL 계열 라이선스 없음(`docs/third-party.md`)
-- **Cloudflare Web Analytics**: 자동 삽입이 켜져 편집기를 포함한 모든 화면에 코드가 1개씩 들어갑니다(중복 없음). 보안 정책이 막아 **수집되는 자료가 없습니다.** 개인정보처리방침의 "추적 도구를 사용하지 않습니다"와 맞추려면 대시보드에서 꺼야 합니다. 방법은 `docs/seo-setup.md` 5장
+- **Cloudflare Web Analytics**: 2026-12-27 운영자의 결정으로 유지합니다. 소개 페이지에서만 집계하고 `/app`·`/editor`는 보안 정책이 막습니다. 개인정보처리방침을 실제 전송 항목에 맞춰 고쳤습니다. `docs/seo-setup.md` 5장
 - 백업 파일은 암호화하지 않으며 화면과 방침에 적혀 있습니다.
 
 ## 8. 모바일과 PWA

@@ -126,8 +126,11 @@ async function http(base) {
   check('없는 주소는 404', missing.status !== 404 && String(missing.status))
   const slash = await get('/faq')
   check('끝 빗금이 없는 주소는 정식 주소로 이동', !([301, 307, 308].includes(slash.status) && slash.headers.get('location')?.endsWith('/faq/')) && `${slash.status} ${slash.headers.get('location')}`)
+  const strict = (value) => value.split(',').some((one) => /connect-src 'self' data: blob:/.test(one) && !/cloudflareinsights/.test(one))
   const injected = []
-  for (const path of ['/', '/editor/', '/app/']) { const r = await get(path, { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36' }); const beacons = r.text.split('static.cloudflareinsights.com/beacon').length - 1; if (beacons) injected.push(`${path} ${beacons}개${/connect-src[^;]*cloudflareinsights/.test(r.headers.get('content-security-policy') ?? '') ? '' : ' (보안 정책이 막아 집계되지 않음)'}`) }
+  for (const path of ['/', '/editor/', '/app/']) { const r = await get(path, { Accept: 'text/html', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36' }); const beacons = r.text.split('static.cloudflareinsights.com/beacon').length - 1; if (beacons) injected.push(`${path} ${beacons}개${strict(r.headers.get('content-security-policy') ?? '') ? ' (보안 정책이 막아 집계되지 않음)' : ''}`) }
+  const policy = async (path) => (await get(path)).headers.get('content-security-policy') ?? ''
+  check('방문 통계는 소개 페이지에서만 허용하고 작업 화면에서는 막음', [...(await Promise.all(['/', '/en/', '/faq/'].map(async (path) => (await policy(path)).includes('https://cloudflareinsights.com') && !strict(await policy(path)) ? '' : `${path} 막힘`))), ...(await Promise.all(['/app/', '/app/hwp/', '/app/documents/', '/editor/'].map(async (path) => strict(await policy(path)) ? '' : `${path} 열림`)))].filter(Boolean))
   check('통계 코드가 두 번 들어가지 않음', injected.filter((item) => !/ 1개/.test(item)))
   console.log(`Cloudflare 통계 코드: ${injected.length ? injected.join(', ') : '없음'}`)
   const home = await get('/')

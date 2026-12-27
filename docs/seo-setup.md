@@ -82,21 +82,22 @@ ChatGPT, Perplexity, Gemini에는 사이트를 등록하는 화면이 따로 없
 | Bing, Copilot의 인용 | Bing Webmaster Tools → AI Performance |
 | 네이버 노출과 클릭 | 서치어드바이저 → 리포트 |
 
-### Cloudflare Web Analytics (선택, 기본은 꺼짐)
-ChatGPT, 커뮤니티, 디렉터리에서 온 방문까지 보려면 켭니다. 무료이고 쿠키를 쓰지 않습니다.
+### Cloudflare Web Analytics (켜져 있음)
+2026-12-27 운영자의 결정으로 유지합니다. 무료이고 쿠키를 쓰지 않습니다. 숫자는 Cloudflare 대시보드 → Web Analytics에서 봅니다.
 
-1. Cloudflare 대시보드 → Web Analytics → 사이트 추가 → `doitgo.pages.dev` → **수동 설치**에서 `token` 값 복사
-2. Pages 환경 변수 `NEXT_PUBLIC_CF_ANALYTICS_TOKEN`에 넣고 다시 배포
-
-토큰을 넣으면 소개 페이지에만 통계 코드가 들어가고, 개인정보처리방침과 처리 방식 페이지의 문구, 보안 정책(CSP)이 함께 바뀝니다. **켜는 순간 "추적 도구를 사용하지 않습니다"라는 약속이 바뀌므로 운영자가 결정해야 합니다.**
-**Pages 프로젝트 → Metrics의 Web Analytics(자동 삽입)는 끄세요.** 편집기와 내 문서를 포함한 모든 화면에 통계 코드를 넣습니다. 지금은 보안 정책이 막아 숫자가 모이지 않고, 정책을 풀면 작업 화면까지 집계되어 방침과 어긋납니다. 2026-12-26 미리보기 시험에서 켜져 있는 것을 확인했습니다.
+- 통계 코드는 Cloudflare가 모든 화면에 끼워 넣습니다(Pages 프로젝트 → Metrics의 Web Analytics). 저장소의 코드로는 넣지 않습니다. 두 번 집계되므로 수동 설치를 추가하지 마세요.
+- 소개 페이지에서만 실행됩니다. `/app`과 `/editor`는 `public/_headers`의 보안 정책(CSP)이 막습니다. 작업 화면의 개발자 도구에 보이는 차단 알림은 의도한 동작입니다.
+- 소개 페이지에서 작업 화면으로 갈 때는 문서를 새로 불러와(`components/marketing/analytics.tsx`) 통계 코드가 따라가지 않습니다.
+- 보내는 항목은 `tests/ui.mjs`의 `ALLOWED_STATS`에 있고, 미리보기 시험이 실제 전송 내용을 열어 확인합니다. 항목이 늘면 시험이 실패하므로 개인정보처리방침을 먼저 검토하세요.
+- 끄려면 대시보드에서 끄고 개인정보처리방침의 방문 통계 항목을 지우세요.
 
 읽는 법과 한계:
 - Referrer가 `chatgpt.com`, `perplexity.ai`, `gemini.google.com`, `copilot.microsoft.com`이면 AI 답변의 링크에서 온 방문입니다.
 - Google AI 개요에서 온 방문은 `google.com`으로 보여 일반 검색과 구별되지 않습니다.
 - 앱 안에서 연 링크는 Referrer가 없어 "직접 방문"으로 잡힙니다. 실제보다 적게 보입니다.
 - Cloudflare는 `?utm_source=…` 같은 주소 뒤 값을 기록하지 않습니다. ChatGPT가 붙이는 `utm_source=chatgpt.com`과 직접 붙인 UTM은 **여기서 볼 수 없습니다.** UTM별 집계가 꼭 필요하면 다른 분석 도구가 필요하며, 개인정보 문구를 다시 검토해야 합니다.
-- 소개 페이지에서 작업 화면으로 넘어간 뒤에도 이미 불러온 통계 코드는 창을 닫을 때까지 남습니다. 작업 화면의 방문은 따로 세지 않습니다.
+- 작업 화면의 방문은 세지 않습니다. 편집기를 몇 명이 썼는지는 알 수 없습니다.
+- 무료 요금제는 유럽경제지역·영국·스위스 방문자를 기본으로 제외합니다.
 
 ### 직접 해 보는 월간 확인
 `docs/search-strategy.md`의 질문 10개를 ChatGPT(검색 켬), Perplexity, Gemini, Google에 똑같이 묻고 두잇고가 나왔는지, 설명이 맞는지, 어떤 사이트가 인용됐는지 적습니다. 답은 매번 달라지므로 한 번의 결과로 판단하지 마세요.
@@ -107,7 +108,6 @@ ChatGPT, 커뮤니티, 디렉터리에서 온 방문까지 보려면 켭니다. 
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | 대표 주소. 비우면 `https://doitgo.pages.dev` |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, `NEXT_PUBLIC_BING_SITE_VERIFICATION`, `NEXT_PUBLIC_NAVER_SITE_VERIFICATION` | 소유 확인 |
-| `NEXT_PUBLIC_CF_ANALYTICS_TOKEN` | 방문 통계(선택) |
 | `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_FEEDBACK_URL` | 문의 접수(선택) |
 
 모두 HTML에 그대로 드러나는 공개 값입니다. 비밀번호나 비밀 키를 넣지 마세요.

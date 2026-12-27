@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { LoaderCircle } from 'lucide-react'
 import { Mascot } from '@/components/doitgo/mascot'
 import { OPEN_ACCEPT, useOpenDocument } from '@/components/doitgo/use-open-document'
@@ -11,7 +10,6 @@ import { tr, type Locale } from '@/lib/i18n'
 
 /** 첫 화면의 파일 놓는 자리. 작은 브랜드 캐릭터와 명확한 업로드 영역을 제공합니다. */
 export function HeroDrop({ locale }: { locale: Locale }) {
-  const router = useRouter()
   const { element, busy, open } = useOpenDocument(locale)
   const [dragging, setDragging] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -25,7 +23,9 @@ export function HeroDrop({ locale }: { locale: Locale }) {
     const saved = await open(file)
     if (!saved) return
     setLeaving(true)
-    router.push(openTarget(saved)?.href ?? '/app/documents')
+    // 소개 페이지의 방문 통계가 작업 화면까지 따라가지 않도록 새로 불러옵니다.
+    const href = openTarget(saved)?.href ?? '/app/documents'
+    window.location.assign(href.replace(/(\?|$)/, '/$1')) // 끝에 빗금이 있는 정식 주소로 바로 갑니다.
   }
   const takeRef = useRef(take)
   takeRef.current = take

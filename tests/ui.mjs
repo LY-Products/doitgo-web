@@ -13,8 +13,11 @@ const engine = process.env.BROWSER ?? 'chromium'
 const browser = await playwright[engine].launch(process.env.CHANNEL ? { channel: process.env.CHANNEL } : {})
 const problems = []
 // 결함이 아닌 브라우저 알림: 카카오톡이 없는 PC, 화면을 옮기며 끊긴 요청(Firefox·WebKit), Windows에서 빌드한 결과의 미리 읽기 파일 이름
-// Cloudflare가 끼워 넣은 통계 코드를 CSP가 막은 알림도 결함이 아닙니다. 끼워 넣는지는 tests/seo.mjs http가 따로 알립니다.
-const harmless = (text, url) => (/static\.cloudflareinsights\.com/.test(text) && /Content.Security.Policy/i.test(text)) || /invalid password|(Failed|Not allowed) to launch '(kakaotalk|intent):'/.test(text) || (engine === 'firefox' && /ServiceWorker intercepted/.test(text)) || (engine === 'webkit' && /due to access control checks/.test(text)) || (process.platform === 'win32' && /\/__next\./.test(url))
+// 작업 화면에 끼워 넣은 Cloudflare 통계 코드를 CSP가 막은 알림은 의도한 동작입니다. 소개 페이지에서 막히면 결함입니다.
+const work = (address) => /^\/(app|editor)(\/|$)/.test(new URL(address, base).pathname)
+const harmless = (text, url, screen = '/') => (work(screen) && /static\.cloudflareinsights\.com/.test(text) && /Content.Security.Policy/i.test(text)) || /invalid password|(Failed|Not allowed) to launch '(kakaotalk|intent):'/.test(text) || (engine === 'firefox' && /ServiceWorker intercepted/.test(text)) || (engine === 'webkit' && /due to access control checks/.test(text)) || (process.platform === 'win32' && /\/__next\./.test(url))
+// Cloudflare 방문 통계가 보내는 항목. 새 항목이 생기면 개인정보처리방침과 맞는지 보고 고칩니다.
+const ALLOWED_STATS = ['pageloadId', 'referrer', 'startTime', 'memory', 'timings', 'timingsV2', 'firstPaint', 'firstContentfulPaint', 'landingPath', 'location', 'siteToken', 'versions', 'eventType', 'st', 'nt', 'wd']
 const results = []
 const requests = []
 const seen = new WeakMap()
@@ -39,8 +42,8 @@ async function closeNormally(page) {
 }
 function monitorPage(page) {
   page.setDefaultTimeout(30_000)
-  page.on('pageerror', (error) => !harmless(error.message, '') && problems.push(`${page.url()} ${error.message}`))
-  page.on('console', (message) => message.type() === 'error' && !harmless(message.text(), message.location().url ?? '') && problems.push(`${page.url()} ${message.text()} ${message.location().url ?? ''}`))
+  page.on('pageerror', (error) => !harmless(error.message, '', page.url()) && problems.push(`${page.url()} ${error.message}`))
+  page.on('console', (message) => message.type() === 'error' && !harmless(message.text(), message.location().url ?? '', page.url()) && problems.push(`${page.url()} ${message.text()} ${message.location().url ?? ''}`))
   page.on('crash', () => problems.push(`${page.url()} 브라우저 페이지 충돌`))
 }
 // 브라우저가 멈춰도 그때까지의 결과를 남깁니다.
@@ -965,14 +968,55 @@ await test('영어 첫 화면: 지원하지 않는 파일을 놓으면 이유를
   return text.replace(/\s+/g, ' ').slice(0, 80)
 })
 
+await test('방문 통계: 소개 페이지에서만 허용하고 작업 화면은 새로 불러와 막음', async () => {
+  const other = await open()
+  // 실제 통계 서버 대신 받아 주는 곳을 두어, 보안 정책이 보내기를 막는지만 봅니다.
+  await other.context().route('https://cloudflareinsights.com/probe', (route) => route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }))
+  const reaches = () => other.evaluate(() => { console.debug('probe'); return fetch('https://cloudflareinsights.com/probe').then(() => true, () => false) })
+  const elsewhere = () => other.evaluate(() => new Promise((resolve) => { document.addEventListener('securitypolicyviolation', () => resolve(false), { once: true }); fetch('https://example.com/').then(() => resolve(true), () => {}) }))
+  const quiet = problems.length
+  await other.goto(`${base}/`)
+  const info = await reaches()
+  const open3rd = await elsewhere()
+  const link = other.locator('a[href^="/app"], a[href^="/editor"]').filter({ visible: true }).first()
+  await other.evaluate(() => { window.sameDocument = true })
+  await link.click()
+  await other.waitForURL(/\/(app|editor)/)
+  await other.waitForLoadState('load')
+  const fresh = await other.evaluate(() => !window.sameDocument)
+  const blocked = !(await reaches())
+  problems.splice(quiet) // 막히는지 보려고 일부러 만든 알림
+  await closeNormally(other)
+  expect(info, '소개 페이지에서 통계가 막힘')
+  expect(!open3rd, '소개 페이지에서 다른 서버로 보낼 수 있음')
+  expect(fresh, '소개 페이지의 통계 코드가 작업 화면까지 따라감')
+  expect(blocked, '작업 화면에서 통계 서버로 보낼 수 있음')
+})
+
 // 소개 페이지의 '문서를 서버로 보내지 않습니다' 설명을 앞의 모든 시험(열기·편집·저장·변환)에서 오간 요청으로 확인합니다.
-await test('개인정보: 모든 작업에서 다른 서버로 간 요청과 내용을 담아 보낸 요청이 없음', async () => {
-  const network = requests.filter((item) => /^(https?|wss?):/.test(item.url))
+await test('개인정보: 문서나 입력 내용을 다른 곳으로 보낸 요청이 없고, 외부 요청은 소개 페이지의 방문 통계뿐', async () => {
+  const network = requests.filter((item) => /^(https?|wss?):/.test(item.url) && !/\/probe$|^https:\/\/example\.com/.test(item.url))
   const blocked = network.filter((item) => item.blocked)
-  const bad = network.filter((item) => !item.blocked).filter((item) => new URL(item.url).origin !== new URL(base).origin || !['GET', 'HEAD'].includes(item.method) || item.body)
+  const sent = network.filter((item) => !item.blocked)
+  const isStats = (item) => { const url = new URL(item.url); return url.host === 'static.cloudflareinsights.com' || url.pathname === '/cdn-cgi/rum' && (url.host === 'cloudflareinsights.com' || url.origin === new URL(base).origin) }
+  const stats = sent.filter(isStats)
+  const bad = sent.filter((item) => !isStats(item)).filter((item) => new URL(item.url).origin !== new URL(base).origin || !['GET', 'HEAD'].includes(item.method) || item.body)
   expect(network.length > 50, `기록된 요청이 ${network.length}건뿐`)
   expect(bad.length === 0, bad.slice(0, 5).map((item) => `${item.method} ${item.url}`).join('\n'))
-  return `${network.length - blocked.length}건 모두 이 사이트의 GET·HEAD${blocked.length ? `, 보안 정책이 막은 외부 요청 ${blocked.length}건(${[...new Set(blocked.map((item) => new URL(item.url).host))].join(', ')})` : ''}`
+  // 통계로 보낸 내용을 열어, 개인정보처리방침에 적은 것 말고는 없는지 봅니다.
+  const reports = stats.filter((item) => item.method === 'POST')
+  const known = new Set(ALLOWED_STATS)
+  const keys = new Set()
+  for (const { body } of reports) {
+    if (!body) continue
+    const data = JSON.parse(body)
+    for (const key of Object.keys(data)) keys.add(key)
+    for (const value of [data.location, data.landingPath].filter(Boolean)) expect(!work(value) && !/[?&]doc=/.test(value), `작업 화면이 통계에 포함됨: ${value}`)
+    expect(!/\.(pdf|hwpx?|xlsx|csv|docx|pptx)\b|[?&]doc=/i.test(body), `파일 이름이나 문서 번호가 통계에 포함됨: ${body.slice(0, 300)}`)
+  }
+  const unknown = [...keys].filter((key) => !known.has(key))
+  expect(unknown.length === 0, `확인하지 않은 통계 항목: ${unknown.join(', ')} | ${reports.find((item) => item.body)?.body.slice(0, 900)}`)
+  return `${sent.length - stats.length}건 모두 이 사이트의 GET·HEAD, 방문 통계 ${stats.length}건(전송 ${reports.length}건, 내용 확인 ${reports.filter((item) => item.body).length}건: ${[...keys].join(' ')}), 막힌 외부 요청 ${blocked.length}건`
 })
 
 console.log(`\n${results.filter(Boolean).length}/${results.length} 통과`)
