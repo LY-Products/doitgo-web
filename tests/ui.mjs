@@ -59,6 +59,8 @@ async function open(options = {}) {
     seen.set(request, item); requests.push(item)
     // 새 화면으로 넘어가면 이전 화면의 요청은 취소되고, 끝났다는 신호가 오지 않을 수 있습니다. 그 화면의 것만 기다리는 목록에서 뺍니다.
     if (request.isNavigationRequest()) for (const other of state.pending) if (frameOf(other) === frameOf(request)) state.pending.delete(other)
+    // Next.js가 링크의 화면을 미리 확인하는 요청(주소 끝이 /)과 화면이 없는 요청은 끝났다는 신호가 빠질 때가 있습니다. 기록과 검사는 그대로 하고 기다리지만 않습니다.
+    if (!request.isNavigationRequest() && (!frameOf(request) || /\/$/.test(request.url()))) return
     state.pending.add(request); state.changed = Date.now()
   })
   const done = (request) => { state.pending.delete(request); state.changed = Date.now() }
@@ -66,7 +68,10 @@ async function open(options = {}) {
   // 보안 정책(CSP)이 막아 실제로 나가지 못한 요청을 구분합니다.
   context.on('requestfailed', (request) => { const item = seen.get(request); if (item) item.blocked = /csp|content.?security/i.test(request.failure()?.errorText ?? ''); done(request) })
   // 복구 시험에서 새로 만든 탭도 처음 탭과 같은 오류 감시를 적용합니다.
-  context.on('page', (page) => { monitorPage(page); page.on('close', () => { for (const request of state.pending) if (frameOf(request)?.page() === page) done(request) }) })
+  context.on('page', (page) => { monitorPage(page)
+    // 옮기는 도중에 이전 화면이 보낸 요청도 새 화면이 열리면 취소됩니다. 새 화면 자체의 요청은 그대로 기다립니다.
+    page.on('framenavigated', (frame) => { for (const request of state.pending) if (!request.isNavigationRequest() && frameOf(request) === frame) done(request) })
+    page.on('close', () => { for (const request of state.pending) if (frameOf(request)?.page() === page) done(request) }) })
   return context.newPage()
 }
 async function test(name, run) {

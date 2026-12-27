@@ -78,7 +78,8 @@ function SidebarLinks({ pathname }: { pathname: string }) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
+  // 정적 배포에서는 주소 끝에 /가 붙어, 떼지 않으면 지금 있는 메뉴가 표시되지 않습니다.
+  const pathname = usePathname().replace(/(.)\/$/, '$1')
   const [toolsOpen, setToolsOpen] = useState(false)
   const toolsActive = toolNav.some((item) => isActive(pathname, item.href))
   const section = currentSection(pathname)

@@ -135,7 +135,7 @@ export function HomeView() {
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               
               {PDF_ACTIONS.map((action) => {
-                const Icon = toolNav.find((tool) => tool.href === `/app/${action.key}`)?.icon ?? FileText
+                const Icon = toolNav.find((tool) => tool.href === ({ edit: '/editor', sign: '/app/signature' }[action.key] ?? `/app/${action.key}`))?.icon ?? FileText
                 return (
                   <li key={action.key}>
                     
