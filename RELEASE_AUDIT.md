@@ -29,7 +29,7 @@
 | 14 | README가 OCR과 본문 수정을 '지원하지 않음'으로 적음 | 오래된 내용 | 고침 |
 
 **시험 환경의 문제(서비스 결함 아님)**
-- WebKit(Linux)이 가끔 멈춤: 24회 중 6회. 기록을 남긴 5회 모두 `libWPEWebKit`의 `ThreadedCompositor`에서 같은 위치에 SIGSEGV가 났고, JavaScript 가속을 꺼도 같았습니다. Linux용 시험 브라우저 자체의 결함입니다. macOS WebKit과 Safari에서는 한 번도 없었습니다. 이 충돌 기록이 있을 때만 처음부터 다시 시험하며, 다시 했다는 사실이 Checks에 경고로 남습니다.
+- WebKit(Linux)이 가끔 멈춤: 24회 중 6회. 기록을 남긴 5회 모두 `libWPEWebKit`의 `ThreadedCompositor`에서 같은 위치에 SIGSEGV가 났고, JavaScript 가속을 꺼도 같았습니다. Linux용 시험 브라우저 자체의 결함입니다. Safari에서는 한 번도 없었습니다. macOS용 WebKit 시험 브라우저는 2026-12-27에 한 번 멈췄고(원인 미확인), 같은 커밋의 재시험에서는 멈추지 않았습니다. 이 충돌 기록이 있을 때만 처음부터 다시 시험하며, 다시 했다는 사실이 Checks에 경고로 남습니다.
 - WebKit의 '오프라인' 흉내는 브라우저 안의 파일 읽기까지 막습니다. 실제로 서버를 끊는 방식으로 바꿨고, 그 조건에서는 저장됩니다.
 
 ## 3. 바꾼 파일
