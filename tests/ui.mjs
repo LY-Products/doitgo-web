@@ -432,6 +432,10 @@ await test('한글 문서: 없는 글꼴 안내와 내 글꼴 불러오기', asy
 
 await test('한글 문서: 저장하지 않고 창을 닫아도 이어서 편집', async () => {
   await page.goto(`${base}/app/hwp/`)
+  // 앞 시험에서 되돌리기만 하고 저장하지 않은 문서도 초안으로 남습니다(느린 컴퓨터에서 드러남). 이 시험의 초안만 세도록 먼저 버립니다.
+  await page.waitForTimeout(800)
+  const leftovers = page.getByRole('button', { name: '버리기' })
+  while (await leftovers.count()) { const left = await leftovers.count(); await leftovers.first().click(); await page.waitForFunction((count) => [...document.querySelectorAll('button')].filter((button) => button.textContent.trim() === '버리기').length < count, left) }
   await page.setInputFiles('input[type=file]', fixture('consent.hwpx'))
   const canvas = page.locator('canvas[data-hwp-page="0"]')
   await canvas.waitFor({ timeout: 60_000 })
