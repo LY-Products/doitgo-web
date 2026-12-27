@@ -60,7 +60,8 @@ async function open(options = {}) {
     // 새 화면으로 넘어가면 이전 화면의 요청은 취소되고, 끝났다는 신호가 오지 않을 수 있습니다. 그 화면의 것만 기다리는 목록에서 뺍니다.
     if (request.isNavigationRequest()) for (const other of state.pending) if (frameOf(other) === frameOf(request)) state.pending.delete(other)
     // 서비스 워커가 화면 파일을 미리 받는 요청은 끝났다는 신호가 빠질 때가 있습니다. 기록과 검사는 그대로 하고 기다리지만 않습니다.
-    if (request.serviceWorker()) return
+    // (화면 코드는 주소 끝이 /인 문서를 직접 받지 않으므로, 이동이 아닌 그런 요청은 서비스 워커의 것입니다.)
+    if (!request.isNavigationRequest() && (!frameOf(request) || /\/$/.test(request.url()))) return
     state.pending.add(request); state.changed = Date.now()
   })
   const done = (request) => { state.pending.delete(request); state.changed = Date.now() }
