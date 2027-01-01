@@ -1,0 +1,7 @@
+# Neural RAG experiment
+
+The existing browser mode is intentionally offline, without model downloads. Optional Node CLI loads [multilingual E5 small](https://huggingface.co/Xenova/multilingual-e5-small) locally, encodes passages with the passage prefix and questions with the query prefix, mean-pools normalized vectors, combines cosine and lexical score, rejects suspect or stale evidence and exports a grounded prompt. Local embeddings are not a guarantee of truth. Semantic confidence thresholds are heuristics, not a calibrated classifier.
+
+Node 24: 42/42 local tests. Seven added tests cover paraphrase using deterministic injected vectors, abstention, malicious source/query, invalid dimensions/count/non-finite values, and expiry after indexing. Injected vector tests are not actual neural inference. The shared NEXTWAY workflow separately runs E5 over five domains and compares two public SmolLM2 models on CPU using the same prompts, reports citation validation, latency and zero paid inference API fee (runner/electricity excluded). Small English-oriented models may perform poorly in Korean; citation match is not answer correctness. No live provider API evaluation is claimed. No external inference is triggered by browser use.
+
+User study explicitly deferred until participant recruitment. Do not record automated browser results as human feedback. Production verification requires checking the actual host/repository mapping and current deployed content.
