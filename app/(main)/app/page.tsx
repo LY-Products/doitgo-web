@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function WorkspaceHomePage() {
-  return <HomeView />
+  return <><HomeView /><div className="mx-auto max-w-5xl p-4"><a className="underline underline-offset-4" href="/evidence/index.html">문서 근거 검색</a></div></>
 }

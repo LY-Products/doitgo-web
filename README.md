@@ -123,3 +123,12 @@ DOITGO — Less paperwork, more life.
 - **재현:** `node --test tests/reliability.test.mjs` (의존성 설치 없이 실행, Node.js 24).
 - 이 수치는 해당 변경 모듈의 단위 회귀 검사입니다. 전체 브라우저 E2E, 플랫폼 빌드, 실제 기기·운영 배포의 재검증 결과와는 구분합니다.
 - [상세 검증 기록](docs/RELIABILITY_20270102.md)
+
+
+## 근거 검색 및 RAG 실험 (2027-01-02)
+
+- [근거 검색 화면](public/evidence/index.html): 한국어 어휘·바이그램 기반 랭킹, 출처 링크, 기한 경과 표시, 무근거 질문 보류.
+- 큐레이션된 요약 자료로 구성한 소규모 검색 인덱스이며 원문 전체나 벡터 임베딩 기반 검색이 아니다. 검색 자료 내 인용 일치 검사는 의미적 사실성을 증명하지 않는다.
+- 모델이 반환한 JSON의 출처 ID와 인용 문구를 검증하고, 일치하더라도 사람이 해석을 검토해야 한다.
+- 선택적 OpenAI 호환 모델 연결: `LLM_BASE_URL`, `LLM_MODEL`, (필요시) `LLM_API_KEY` 환경 변수 설정 후 `node scripts/rag-model.mjs "질문"`. 브라우저는 외부 모델에 자료를 자동 전송하지 않는다. 실제 외부 모델 연결 및 품질 측정은 미검증이다.
+- 검증: Node.js 24에서 `node --test tests/rag.test.mjs` **16/16 통과** (검색·무근거·기한·인용 오류·청킹·자료 고유 ID). GitHub Actions에 독립 회귀 검증 추가.
