@@ -13,5 +13,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/rag.test.mjs
+      - run: node --test tests/rag.test.mjs tests/hybrid.test.mjs
+      - run: node scripts/evaluate-retrieval.mjs
       - run: node --check public/evidence/ui.mjs && node --check scripts/rag-model.mjs
+      - name: Install browser smoke dependency
+        run: npm install --prefix "$RUNNER_TEMP/evidence-browser" --no-save playwright@1.51.1
+      - name: Desktop and mobile evidence smoke
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/evidence-browser/node_modules"
+          export CHROMIUM_PATH="$(command -v google-chrome || true)"
+          if [ -z "$CHROMIUM_PATH" ]; then "$RUNNER_TEMP/evidence-browser/node_modules/.bin/playwright" install --with-deps chromium; fi
+          node scripts/browser-evidence-smoke.mjs
