@@ -2,6 +2,7 @@ import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate'
 import { exportAll, importAll, type DataDump } from '@/lib/db'
 import { safeUnzip } from '@/lib/inspect/zip'
 import { tr } from '@/lib/i18n'
+import { validBackupManifest } from './backup-manifest'
 
 const MAX_BACKUP = 200 * 1024 * 1024
 
@@ -47,10 +48,7 @@ export async function restoreBackup(file: File): Promise<{ documents: number; si
   } catch {
     throw invalid
   }
-  const lists = ['documents', 'signatures', 'activity', 'settings'] as const
-  if (!['DOITGO', 'PAPERLY'].includes(manifest?.app) || ![1, 2].includes(manifest.version) || !lists.every((k) => Array.isArray(manifest[k]))) {
-    throw invalid
-  }
+  if (!validBackupManifest(manifest, entries)) throw invalid
   const unpack = (items: Packed[], needsName = true) =>
     items.map(({ path, type, ...rest }) => {
       const data = entries[path]

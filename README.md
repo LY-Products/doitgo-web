@@ -114,3 +114,12 @@ GitHub Issues를 통해 오류 및 개선 의견을 남겨 주세요. 개인정�
 DOITGO — Less paperwork, more life.
 
 </div>
+
+## 예외 처리 및 재현 가능한 검증 (2027-01-02)
+
+- **문제와 해결:** ZIP 백업의 중복 ID/경로, 잘못된 참조·폴더, 누락 파일, 손상된 형식, 상속 속성을 복원 전에 거부합니다. PAPERLY v1 호환성을 유지합니다.
+- **구현:** [lib/backup-manifest.ts](lib/backup-manifest.ts)
+- **신규 자동 테스트:** Node.js 24.24.0에서 **16/16 통과** ([테스트 소스](tests/reliability.test.mjs)).
+- **재현:** `node --test tests/reliability.test.mjs` (의존성 설치 없이 실행, Node.js 24).
+- 이 수치는 해당 변경 모듈의 단위 회귀 검사입니다. 전체 브라우저 E2E, 플랫폼 빌드, 실제 기기·운영 배포의 재검증 결과와는 구분합니다.
+- [상세 검증 기록](docs/RELIABILITY_20270102.md)
