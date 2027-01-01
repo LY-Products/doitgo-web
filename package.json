@@ -17,7 +17,8 @@
     "test:seo": "node tests/seo.mjs",
     "test:sheet": "node tests/sheet.mjs",
     "test:forms": "node tests/forms.mjs",
-    "test:migrate": "node tests/migrate.mjs"
+    "test:migrate": "node tests/migrate.mjs",
+    "test:reliability": "node --test tests/reliability.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
