@@ -158,3 +158,10 @@ GitHub Actions [실행 기록](https://github.com/dev-playground-lab/nextway-saa
 | SmolLM2 360M Instruct | 0/5 | 16,079 ms | $0 |
 
 두 모델의 10개 출력 모두 인용 검증 실패로 거부. 결과가 유효하지 않은 생성 모델은 서비스 기본 경로에 배치하지 않음. 무료 로컬 CPU 실험으로 호스팅·전력 비용은 제외. 실패 출력 자체는 저장하지 않았으므로 세부 원인(형식, 인용 ID, 인용 문자열 등)은 확정할 수 없음. 향후 한국어 지원 모델·구조화 출력 제약을 별도 평가할 것. 사용자 테스트는 모집 전까지 보류.
+
+
+## 다국어 모델 후속 실험 (2027-01-02)
+
+- SmolLM2 2종의 인용 검증 실패 이후, 다국어 Qwen2.5 0.5B·1.5B 모델을 동일한 5개 질문과 별도 20개 출처 선택 평가에 적용하는 실험 구성. 모델이 반환한 단일 출처 번호를 엄격 검증하고, 통과하면 서비스가 원래 큐레이션 자료만 표시한다. 자유 생성 답변과 구분하며 사용 전 사람이 관련성을 검토해야 한다.
+- `node --test tests/rag.test.mjs tests/hybrid.test.mjs tests/neural.test.mjs tests/source-selection.test.mjs`: **52/52 통과**(기존 42 + 신규 10). 실제 모델 측정은 NEXTWAY 공통 CI의 별도 결과 참조.
+- 실험용 로컬 CLI: `node scripts/local-select.mjs "질문"` (별도 Transformers.js 설치/모델 가중치 다운로드 필요). 브라우저의 기본 오프라인 검색과 분리되며 모델은 운영에 자동 적용하지 않는다. 사용자 평가 모집 전 보류.
