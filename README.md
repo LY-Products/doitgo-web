@@ -147,3 +147,14 @@ DOITGO — Less paperwork, more life.
 - 의존성: 프로젝트 외부 임시 경로 또는 로컬 개발 환경에 `@huggingface/transformers@3.7.2`를 설치하고 `node scripts/neural-rag.mjs "질문"` 실행. 처음에는 모델 가중치 다운로드가 필요하며 입력 질문을 외부 추론 API로 보내지 않는다.
 - `node --test tests/rag.test.mjs tests/hybrid.test.mjs tests/neural.test.mjs`: **42/42 통과** (기존 35 + 신규 7; 신경망 어댑터 계약은 합성 벡터). 실제 신경망 및 두 오픈웨이트 LLM 비교는 공통 NEXTWAY 평가 CI에서 별도로 실행한다. 사용자 테스트는 모집 전까지 보류. 운영 배포 여부와 별개.
 - [기술 설계와 검증 범위](docs/NEURAL_RAG_20270102.md).
+
+
+### 실제 오픈웨이트 모델 평가 결과
+GitHub Actions [실행 기록](https://github.com/dev-playground-lab/nextway-saas/actions/runs/53167136042): 384차원 multilingual E5 실제 CPU 추론, 5개 프로젝트·50개 자체 평가 문항에서 정답 근거 Top-1 30/30, Recall@3 30/30, 부정 질문 보류 20/20. 작고 사전에 작성한 데이터셋이며 일반화 성능이 아님.
+
+| 모델 | 인용 일치 | 평균 추론 시간 | API 비용 |
+|---|---:|---:|---:|
+| SmolLM2 135M Instruct | 0/5 | 8,734 ms | $0 |
+| SmolLM2 360M Instruct | 0/5 | 16,079 ms | $0 |
+
+두 모델의 10개 출력 모두 인용 검증 실패로 거부. 결과가 유효하지 않은 생성 모델은 서비스 기본 경로에 배치하지 않음. 무료 로컬 CPU 실험으로 호스팅·전력 비용은 제외. 실패 출력 자체는 저장하지 않았으므로 세부 원인(형식, 인용 ID, 인용 문자열 등)은 확정할 수 없음. 향후 한국어 지원 모델·구조화 출력 제약을 별도 평가할 것. 사용자 테스트는 모집 전까지 보류.
