@@ -7,13 +7,13 @@ DOITGO Web은 정적 내보내기(`next build` → `out/`)로 빌드되며, Clou
 
 - Node.js 22 (`.nvmrc` = `22`, `package.json`의 `engines.node` = `22.x`와 일치)
 - pnpm 12.3.4 (`packageManager` 필드와 같은 버전)
-- Cloudflare 계정과 GitHub 저장소 `yeeun-lee-bit/paperly-web` 접근 권한
+- Cloudflare 계정과 GitHub 저장소 `LY-Products/doitgo-web` 접근 권한
 - 저장소: private, 기본 브랜치 `main`
 
 ## 2. Git 연동으로 배포 (권장)
 
 1. Cloudflare 대시보드 → **Workers & Pages → Create → Pages → Connect to Git**.
-2. GitHub 계정을 연결하고 `yeeun-lee-bit/paperly-web`을 선택합니다.
+2. GitHub 계정을 연결하고 `LY-Products/doitgo-web`을 선택합니다.
 3. 빌드 설정을 아래처럼 입력합니다.
 
 | 항목 | 값 |
@@ -140,3 +140,7 @@ curl -sI https://doitgo.pages.dev/pdf-tools.html | head -1   # 301 → /app/orga
 | CSP 위반 콘솔 오류 | `public/_headers`의 `script-src`, `worker-src`, `connect-src` 확인 후 재배포 |
 | 서명·문서가 사라짐 | 데이터는 브라우저 IndexedDB에만 있습니다. 사이트 데이터 삭제·기기 변경 시 사라지므로 백업 기능 사용 |
 | 오래된 화면이 보임 | 서비스 워커 캐시 정리(Purge) 및 강력 새로고침 |
+
+
+## 2027-01-02 근거 검색 배포 점검
+운영 주소의 `/evidence/index.html`에서 404를 확인했다. 이전 저장소 주소가 현재 동일한 GitHub 저장소 ID로 리디렉션되는 점은 확인했으나 Cloudflare Git 연동 상태·최근 배포 커밋은 확인할 수 없어 원인을 확정하지 않는다. 빌드 직후 `node scripts/check-export-evidence.mjs`와 `EVIDENCE_ROOT=out/evidence node scripts/browser-evidence-smoke.mjs`를 실행해 실제 내보내기 파일과 링크를 검증한다. 운영 배포 승격은 사용자 요청에 따라 수행하지 않는다.

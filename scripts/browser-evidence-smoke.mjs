@@ -6,7 +6,7 @@ import {resolve,extname,sep} from 'node:path'
 import assert from 'node:assert/strict'
 import {docs,example} from '../public/evidence/corpus.mjs'
 const require=createRequire(import.meta.url),{chromium}=require('playwright')
-const root=resolve('public/evidence')
+const root=resolve(process.env.EVIDENCE_ROOT||'public/evidence')
 const server=createServer(async(req,res)=>{try{const p=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!p.startsWith(root+sep))throw Error('invalid path');const data=await readFile(p);res.setHeader('Content-Type',extname(p)==='.mjs'?'text/javascript':'text/html; charset=utf-8');res.end(data)}catch{res.writeHead(404);res.end()}})
 server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port
 let browser;try{

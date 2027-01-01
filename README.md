@@ -165,3 +165,7 @@ GitHub Actions [실행 기록](https://github.com/dev-playground-lab/nextway-saa
 - SmolLM2 2종의 인용 검증 실패 이후, 다국어 Qwen2.5 0.5B·1.5B 모델을 동일한 5개 질문과 별도 20개 출처 선택 평가에 적용하는 실험 구성. 모델이 반환한 단일 출처 번호를 엄격 검증하고, 통과하면 서비스가 원래 큐레이션 자료만 표시한다. 자유 생성 답변과 구분하며 사용 전 사람이 관련성을 검토해야 한다.
 - `node --test tests/rag.test.mjs tests/hybrid.test.mjs tests/neural.test.mjs tests/source-selection.test.mjs`: **52/52 통과**(기존 42 + 신규 10). 실제 모델 측정은 NEXTWAY 공통 CI의 별도 결과 참조.
 - 실험용 로컬 CLI: `node scripts/local-select.mjs "질문"` (별도 Transformers.js 설치/모델 가중치 다운로드 필요). 브라우저의 기본 오프라인 검색과 분리되며 모델은 운영에 자동 적용하지 않는다. 사용자 평가 모집 전 보류.
+
+
+## 정적 배포 검증 보완
+Cloudflare 운영 근거 검색 주소 404 확인. GitHub 빌드 산출물 자체를 검사하는 회귀 검사와 실제 export 화면 스모크 테스트를 Quality regression에 추가했다. Cloudflare 운영 연결 상태 확인 및 재배포는 보류한다.

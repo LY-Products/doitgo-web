@@ -32,3 +32,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check:i18n
+      - name: Verify exported evidence assets and workspace link
+        run: node scripts/check-export-evidence.mjs
+      - name: Smoke test actual static export
+        run: |
+          export EVIDENCE_ROOT=out/evidence
+          export CHROMIUM_PATH="$(command -v google-chrome || true)"
+          if [ -z "$CHROMIUM_PATH" ]; then pnpm exec playwright install --with-deps chromium; fi
+          node scripts/browser-evidence-smoke.mjs
