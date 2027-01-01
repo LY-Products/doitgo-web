@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/rag.test.mjs tests/hybrid.test.mjs tests/neural.test.mjs
+      - run: node --test tests/rag.test.mjs tests/hybrid.test.mjs tests/neural.test.mjs tests/source-selection.test.mjs
       - run: node scripts/evaluate-retrieval.mjs
       - run: node --check public/evidence/ui.mjs && node --check scripts/rag-model.mjs
       - name: Install browser smoke dependency
