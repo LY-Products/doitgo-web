@@ -43,7 +43,7 @@ function local() {
       links: [...body.matchAll(/<a [^>]*href="([^"]*)"/g)].map((m) => decode(m[1])),
     }
   }).filter((p) => !/^\/(404|_not-found)/.test(p.path))
-  const isApp = (path) => /^\/(app|editor)\//.test(path)
+  const isApp = (path) => /^\/(app|editor|evidence)\//.test(path)
   const pages = all.filter((p) => !isApp(p.path))
   const apps = all.filter((p) => isApp(p.path))
   const urls = new Map(pages.map((p) => [SITE + p.path, p]))
